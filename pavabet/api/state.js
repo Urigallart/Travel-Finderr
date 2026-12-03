@@ -5,11 +5,13 @@ import { put, head, BlobNotFoundError } from '@vercel/blob';
 const START = 100;
 const KEY = 'pavabet/state.json';
 const MARKETS = ['lia', 'sexo', 'coma', 'puente', 'vomita', 'movil', 'ex', 'echan', 'kebab', 'cierra', 'bus'];
-const DEF = [['Fran', 7, 6], ['Aleix', 6, 8], ['Janse', 8, 4], ['Uri', 5, 7], ['Isan', 4, 5], ['Pablo', 7, 3], ['Guillem R', 3, 9]];
+const DEFV = 2;
+const DEF = [["Fran", 5, 3, "Se duerme en cualquier sitio, pero no perdona una fiesta", {"bus": 2.2, "coma": 1.4, "vomita": 1.3, "cierra": 0.8, "kebab": 1.2}], ["Aleix", 4, 2, "Un desastre: perdió el móvil en Barcelona y te suelta chapas", {"movil": 2.5, "echan": 2, "coma": 1.9, "cierra": 1.5, "ex": 1.2, "bus": 1.3}], ["Janse", 8, 4, "Ligón de los de verdad y bebe bastante", {"lia": 1.1, "sexo": 1.3, "vomita": 1.1, "coma": 1.2}], ["Uri", 8, 6, "Guapete y ligón, pero solo con pijas: exclusivo", {"lia": 0.85, "sexo": 1.15, "echan": 0.6}], ["Isan", 6, 2, "Reventado y loco, el típico rustido", {"coma": 1.5, "vomita": 1.4, "echan": 1.8, "puente": 1.6, "cierra": 1.4}], ["Pablo", 5, 3, "Empanado, pilla cogorzas pero va chill", {"movil": 1.6, "bus": 1.8, "puente": 1.5, "echan": 0.5, "kebab": 1.3, "coma": 1.6}], ["Guillem R", 4, 6, "Recién dejado por la ex y con ganas de liarse ya", {"ex": 3.5, "lia": 1.2, "sexo": 0.9}]];
+const defFriends = () => DEF.map(([name, lig, agu, bio, mod], i) => ({ id: 'p' + i, name, lig, agu, bio, mod }));
 
 const fresh = () => ({
   ev: 'Fiesta del sábado', round: 1,
-  friends: DEF.map(([name, lig, agu], i) => ({ id: 'p' + i, name, lig, agu })),
+  defv: DEFV, friends: defFriends(),
   res: {}, devs: {},
 });
 
@@ -27,6 +29,7 @@ async function load(force) {
   const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
   if (!r.ok) throw new Error('blob ' + r.status);
   const got = await r.json();
+  migrate(got);
   // una copia atrasada de la CDN nunca sustituye a una más nueva que ya tenemos
   if (!mem || (got.v || 0) >= (mem.v || 0)) mem = got;
   memAt = Date.now();
@@ -57,6 +60,14 @@ function balance(s, player) {
     for (const b of curList(s, d)) { v -= b.stake; if (betStatus(s, b) === 'won') v += Math.round(b.stake * b.o); }
   }
   return v;
+}
+
+// aplica los perfiles nuevos (notas, descripción y ajustes por mercado) a una partida ya empezada
+function migrate(s) {
+  if (s.defv === DEFV) return;
+  const d = defFriends();
+  s.friends = s.friends.map(f => { const x = d.find(q => q.id === f.id); return x ? { ...f, lig: x.lig, agu: x.agu, bio: x.bio, mod: x.mod } : f; });
+  s.defv = DEFV;
 }
 
 function view(s, dev) {
@@ -113,6 +124,8 @@ function apply(s, dev, b) {
         const next = b.friends.filter(f => f && typeof f.id === 'string' && /^[a-z0-9]{1,20}$/i.test(f.id)).map(f => ({
           id: f.id, name: String(f.name || '?').slice(0, 20) || '?',
           lig: clamp(Math.round(+f.lig) || 0, 0, 10), agu: clamp(Math.round(+f.agu) || 0, 0, 10),
+          // la descripción y los ajustes por mercado no se tocan desde los móviles
+          bio: (s.friends.find(q => q.id === f.id) || {}).bio || '', mod: (s.friends.find(q => q.id === f.id) || {}).mod || {},
         }));
         // nadie que ya juega o tiene apuestas puede desaparecer
         const keep = new Set(next.map(f => f.id));

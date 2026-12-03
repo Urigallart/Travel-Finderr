@@ -192,7 +192,9 @@ const MK=[
  {id:'bus',n:'Se duerme en el bus o el taxi',d:'Se pasa de parada o el taxista le despierta.',b:.12,l:0,a:-.5},
 ];
 const START=100,K='pavabet.v3';
-const DEF=[['Fran',7,6],['Aleix',6,8],['Janse',8,4],['Uri',5,7],['Isan',4,5],['Pablo',7,3],['Guillem R',3,9]];
+const DEFV=2;
+const DEF=[["Fran", 5, 3, "Se duerme en cualquier sitio, pero no perdona una fiesta", {"bus": 2.2, "coma": 1.4, "vomita": 1.3, "cierra": 0.8, "kebab": 1.2}], ["Aleix", 4, 2, "Un desastre: perdió el móvil en Barcelona y te suelta chapas", {"movil": 2.5, "echan": 2, "coma": 1.9, "cierra": 1.5, "ex": 1.2, "bus": 1.3}], ["Janse", 8, 4, "Ligón de los de verdad y bebe bastante", {"lia": 1.1, "sexo": 1.3, "vomita": 1.1, "coma": 1.2}], ["Uri", 8, 6, "Guapete y ligón, pero solo con pijas: exclusivo", {"lia": 0.85, "sexo": 1.15, "echan": 0.6}], ["Isan", 6, 2, "Reventado y loco, el típico rustido", {"coma": 1.5, "vomita": 1.4, "echan": 1.8, "puente": 1.6, "cierra": 1.4}], ["Pablo", 5, 3, "Empanado, pilla cogorzas pero va chill", {"movil": 1.6, "bus": 1.8, "puente": 1.5, "echan": 0.5, "kebab": 1.3, "coma": 1.6}], ["Guillem R", 4, 6, "Recién dejado por la ex y con ganas de liarse ya", {"ex": 3.5, "lia": 1.2, "sexo": 0.9}]];
+const defFriends=()=>DEF.map(([name,lig,agu,bio,mod],i)=>({id:'p'+i,name,lig,agu,bio,mod}));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967295};
@@ -202,10 +204,10 @@ const num=(v,lo,hi,d)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v
 const $=id=>document.getElementById(id);
 const M=id=>MK.find(m=>m.id===id);
 
-let S={ev:'Fiesta del sábado',round:1,friends:DEF.map(([n,l,a],i)=>({id:'p'+i,name:n,lig:l,agu:a})),res:{},bets:{}};
+let S={ev:'Fiesta del sábado',round:1,defv:DEFV,friends:defFriends(),res:{},bets:{}};
 let mode='local',db=null,me='L',owner=true,sel='p0',resDocs=[],API=false;
 let DEV='';try{DEV=localStorage.getItem('pavabet.dev')||'';if(!/^[a-z0-9]{8,40}$/.test(DEV)){DEV=(uid()+uid()+uid()).slice(0,18);localStorage.setItem('pavabet.dev',DEV)}}catch(e){DEV=(uid()+uid()).slice(0,14)}
-try{const L=JSON.parse(localStorage.getItem(K));if(L&&L.S&&Array.isArray(L.S.friends)){S=L.S;sel=L.sel||sel}}catch(e){}
+try{const L=JSON.parse(localStorage.getItem(K));if(L&&L.S&&Array.isArray(L.S.friends)){S=L.S;sel=L.sel||sel;if(S.defv!==DEFV){const d=defFriends();S.friends=S.friends.map(f=>{const x=d.find(q=>q.id===f.id);return x?{...f,lig:x.lig,agu:x.agu,bio:x.bio,mod:x.mod}:f});S.defv=DEFV}}}catch(e){}
 const F=id=>S.friends.find(f=>f.id===id);
 const meKey=()=>mode==='local'?'L_'+sel:me;
 const myDoc=()=>S.bets[meKey()];
@@ -220,7 +222,7 @@ let cur='lia',slip=[],prev={},view='apostar',stake=5;
 function drift(k){const t=Math.floor(Date.now()/5000),h=hash(k),g=hash(k+'x');
  return 1+.14*Math.sin(t*(.05+h*.08)+h*6.28)+.06*Math.sin(t*(.21+g*.2)+g*6.28)}
 function prob(m,f){const j=.75+hash(String(f.name).toLowerCase()+m.id)*.5;
- return Math.min(.94,Math.max(.015,m.b*Math.exp(m.l*(f.lig-5)/5+m.a*(f.agu-5)/5)*j*drift(m.id+f.id)))}
+ return Math.min(.94,Math.max(.015,m.b*Math.exp(m.l*(f.lig-5)/5+m.a*(f.agu-5)/5)*j*drift(m.id+f.id)*num((f.mod||{})[m.id],.1,5,1)))}
 function odds(m,f){const p=prob(m,f);return{si:Math.max(1.01,Math.round(.92/p*100)/100),no:Math.max(1.01,Math.round(.92/(1-p)*100)/100)}}
 
 const resOf=(m,f)=>(S.res[m]||{})[f];
@@ -260,7 +262,7 @@ function renderOdds(){const m=M(cur);
    const cl=[slip.some(s=>s.m===m.id&&s.f===f.id&&s.side===side)?'sel':'',p&&v>p?'up':p&&v<p?'down':''].join(' ');
    return r?`<td><button class="odd" disabled>${r===side?'Ganó':'—'}</button></td>`
     :`<td><button class="odd ${cl}" data-f="${esc(f.id)}" data-s="${side}" aria-label="${esc(f.name)} ${side} a ${f2(v)}">${f2(v)}</button></td>`};
-  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':Math.round(prob(m,f)*100)+'% de probabilidad'}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
+  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':Math.round(prob(m,f)*100)+'% de probabilidad'}${f.bio?' · '+esc(f.bio):''}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
   ||'<tr><td colspan="3" class="empty">Añade colegas en la pestaña Colegas.</td></tr>'}
 
 const slipOdds=()=>slip.reduce((a,s)=>a*s.o,1);
@@ -308,7 +310,7 @@ function renderRank(){const c=claims();
  $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk" data-g="${esc(x.f.id)}" role="button" tabindex="0" title="Ver sus apuestas"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}${mode==='shared'&&!c[x.f.id]&&x.f.id!==myPlayer()?' <small class="lg" style="font-weight:400">(aún no ha entrado)</small>':''}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${Math.max(0,x.b)/mx*100}%"></i></div></div>`).join('')}
 
 function renderCol(){
- $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${esc(f.id)}"><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre"><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${esc(f.id)}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('');
+ $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${esc(f.id)}"><div><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre" style="width:100%">${f.bio?`<small class="lg" style="display:block;font-size:13px;margin-top:4px">${esc(f.bio)}</small>`:''}</div><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${esc(f.id)}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('');
  $('reset').hidden=mode==='shared'&&!owner}
 
 function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();renderGroup();renderRes();renderRank();if(view!=='col')renderCol()}
@@ -359,7 +361,8 @@ setInterval(()=>{if(document.hidden)return;renderOdds();
 
 function rebuildRes(){if(mode!=='shared')return;S.res={};
  for(const r of resDocs){if(!r||r.round!==S.round||!M(r.m)||(r.v!=='si'&&r.v!=='no'))continue;(S.res[r.m]=S.res[r.m]||{})[r.f]=r.v}}
-function cleanFriends(a){return a.filter(f=>f&&typeof f.id==='string').map(f=>({id:f.id,name:String(f.name||'?').slice(0,20),lig:num(f.lig,0,10,5),agu:num(f.agu,0,10,5)}))}
+function cleanFriends(a){return a.filter(f=>f&&typeof f.id==='string').map(f=>({id:f.id,name:String(f.name||'?').slice(0,20),lig:num(f.lig,0,10,5),agu:num(f.agu,0,10,5),bio:typeof f.bio==='string'?f.bio.slice(0,80):'',mod:cleanMod(f.mod)}))}
+function cleanMod(o){const r={};if(o&&typeof o==='object')for(const m of MK)if(o[m.id]!=null)r[m.id]=num(o[m.id],.1,5,1);return r}
 
 let busy=0;
 async function api(body){const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',headers:{'x-dev':DEV,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -381,7 +384,7 @@ all();setSync('Modo local: todo se guarda en este móvil.');
  if(!d||!u)return;const id=await u.id();if(!id)return;
  const cw=await u.can('data.write');if(cw===false){setSync('Solo puedes mirar: pide que te inviten con permiso para editar.',true)}
  db=d;me=id;mode='shared';owner=(await u.isOwner())??false;
- S={ev:S.ev,round:1,friends:DEF.map(([n,l,a],i)=>({id:'p'+i,name:n,lig:l,agu:a})),res:{},bets:{}};slip=[];
+ S={ev:S.ev,round:1,friends:defFriends(),res:{},bets:{}};slip=[];
  setSync('Conectando con la partida…');let got=0;
  const tm=setTimeout(()=>{if(got<3)setSync('No se llega a la partida compartida todavía; puede que lo que ves no esté al día.',true)},10000);
  const ok=s=>{if(!s.metadata.fromCache&&++got>=3){clearTimeout(tm);if(cw!==false)setSync('Partida compartida: cada uno con su cuenta, sus créditos y sus apuestas.')}};
