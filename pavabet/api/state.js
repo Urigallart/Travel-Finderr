@@ -142,6 +142,7 @@ export default async function handler(req, res) {
     chain = run.catch(() => {});
     return res.status(200).json(await run);
   } catch (e) {
+    if (!e.status) console.error('pavabet', e && e.name, e && e.message);
     return res.status(e.status || 500).json({ error: e.status ? e.message : 'Error del servidor, prueba otra vez.' });
   }
 }
