@@ -99,6 +99,13 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 .fr input[type=range]{accent-color:var(--acc);width:100%;min-height:28px}
 .add{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 .add input{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;font-size:16px}
+.gs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.gs div{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.gs b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif;color:var(--ink);white-space:nowrap}
+.gh{padding:12px 16px 2px;font:700 20px/1.1 "Barlow Condensed",sans-serif;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.gh small{font:500 14px/1.4 Inter,sans-serif;color:var(--mute)}
+.rk{cursor:pointer}
+@media(max-width:600px){.gs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rk{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 .rk .bar{grid-column:2/4;height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}
 .rk .bar i{display:block;height:100%;background:var(--acc)}
@@ -124,6 +131,7 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
  <nav id="nav">
   <button data-v="apostar" class="on">Apostar</button>
   <button data-v="mis">Mis apuestas<span class="n" id="npend" hidden></span></button>
+  <button data-v="grupo">Apuestas de todos</button>
   <button data-v="res">Resultados</button>
   <button data-v="rank">Ranking</button>
   <button data-v="col">Colegas</button>
@@ -147,14 +155,17 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
   </div>
  </section>
 
- <section class="view" id="v-mis"><div class="card box"><h3><span>Apuestas de <span id="misw"></span></span></h3><div id="mylist"></div></div>
-  <div class="card box"><h3>Todas las apuestas del grupo</h3><div id="alllist"></div></div></section>
+ <section class="view" id="v-mis"><div class="card box"><h3><span>Apuestas de <span id="misw"></span></span></h3><div id="mylist"></div></div></section>
+
+ <section class="view" id="v-grupo"><div class="card box"><h3>Apuestas de todos</h3>
+  <div class="tabs" id="gchips" role="tablist" aria-label="Elegir colega"></div>
+  <div id="gsum"></div><div id="grplist"></div></div></section>
 
  <section class="view" id="v-res"><div class="card box"><h3>¿Qué ha pasado esta noche?</h3>
   <p class="lg" style="margin:10px 16px;font-size:14px">Marca lo que ha ocurrido. Las apuestas se pagan solas en cuanto se resuelven todos sus mercados.</p>
   <div id="reslist"></div></div></section>
 
- <section class="view" id="v-rank"><div class="card box"><h3>Ranking de créditos</h3><div id="ranklist"></div></div></section>
+ <section class="view" id="v-rank"><div class="card box"><h3>Ranking de créditos <small style="font:500 13px Inter,sans-serif;color:var(--mute)">toca a alguien para ver sus apuestas</small></h3><div id="ranklist"></div></div></section>
 
  <section class="view" id="v-col"><div class="card box"><h3>La pandilla</h3>
   <p class="lg" style="margin:10px 16px;font-size:14px">Las cuotas salen del ligoteo y el aguante de cada uno. Las notas las he puesto yo a ojo; si alguien cambia una, las cuotas cambian para todos.</p>
@@ -274,7 +285,19 @@ function betHTML(b){const st=status(b);
 function renderBets(){const p=myPlayer(),a=allBets().reverse();
  $('misw').textContent=F(p)?.name||'ti';
  $('mylist').innerHTML=a.filter(b=>b.by===p).map(betHTML).join('')||'<div class="empty">Todavía no has apostado nada.</div>';
- $('alllist').innerHTML=a.map(betHTML).join('')||'<div class="empty">Nadie ha apostado todavía.</div>'}
+}
+let gsel='all';
+function stats(p){let st=0,live=0,won=0;for(const b of allBets()){if(b.by!==p)continue;st+=+b.stake||0;const x=status(b);if(x==='pending')live+=+b.stake||0;if(x==='won')won+=Math.round((+b.stake||0)*(+b.o||0))}return{st,live,won,bal:balance(p)}}
+function renderGroup(){const a=allBets().reverse(),cnt=p=>a.filter(b=>b.by===p).length;
+ if(gsel!=='all'&&!F(gsel))gsel='all';
+ $('gchips').innerHTML=`<button role="tab" data-g="all" class="${gsel==='all'?'on':''}">Todos · ${a.length}</button>`+S.friends.map(f=>`<button role="tab" data-g="${esc(f.id)}" class="${gsel===f.id?'on':''}">${esc(f.name)} · ${cnt(f.id)}</button>`).join('');
+ if(gsel==='all'){$('gsum').innerHTML='';
+  const html=S.friends.filter(f=>cnt(f.id)).map(f=>{const x=stats(f.id);return `<div class="gh"><span>${esc(f.name)}</span><small>${fmt(x.bal)} créditos · ${cnt(f.id)} apuesta${cnt(f.id)>1?'s':''}</small></div>`+a.filter(b=>b.by===f.id).map(betHTML).join('')}).join('');
+  $('grplist').innerHTML=html||'<div class="empty">Nadie ha apostado todavía.</div>';return}
+ const x=stats(gsel);
+ $('gsum').innerHTML=`<div class="gs"><div>Saldo<b>${fmt(x.bal)}</b></div><div>Apostado<b>${fmt(x.st)}</b></div><div>En juego<b>${fmt(x.live)}</b></div><div>Ganado<b>${fmt(x.won)}</b></div></div>`;
+ $('grplist').innerHTML=a.filter(b=>b.by===gsel).map(betHTML).join('')||`<div class="empty">${esc(F(gsel).name)} todavía no ha apostado nada.</div>`}
+function goGroup(p){gsel=p;document.querySelector('nav [data-v="grupo"]').click();renderGroup();scrollTo(0,0)}
 
 function renderRes(){
  $('reslist').innerHTML=MK.map(m=>`<div class="mres">${esc(m.n)}</div><table class="res"><tbody>${S.friends.map(f=>{const r=resOf(m.id,f.id)||'na';
@@ -282,13 +305,13 @@ function renderRes(){
 
 function renderRank(){const c=claims();
  const l=S.friends.map(f=>({f,b:balance(f.id)})).sort((a,b)=>b.b-a.b),mx=Math.max(1,...l.map(x=>x.b));
- $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}${mode==='shared'&&!c[x.f.id]&&x.f.id!==myPlayer()?' <small class="lg" style="font-weight:400">(aún no ha entrado)</small>':''}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${Math.max(0,x.b)/mx*100}%"></i></div></div>`).join('')}
+ $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk" data-g="${esc(x.f.id)}" role="button" tabindex="0" title="Ver sus apuestas"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}${mode==='shared'&&!c[x.f.id]&&x.f.id!==myPlayer()?' <small class="lg" style="font-weight:400">(aún no ha entrado)</small>':''}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${Math.max(0,x.b)/mx*100}%"></i></div></div>`).join('')}
 
 function renderCol(){
  $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${esc(f.id)}"><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre"><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${esc(f.id)}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('');
  $('reset').hidden=mode==='shared'&&!owner}
 
-function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();renderRes();renderRank();if(view!=='col')renderCol()}
+function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();renderGroup();renderRes();renderRank();if(view!=='col')renderCol()}
 
 $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
@@ -298,6 +321,9 @@ $('bettor').onchange=e=>{const v=e.target.value;if(!v)return;
  if(myList().length&&v!==myPlayer()){setSync('Ya tienes apuestas esta noche: no puedes cambiar de persona.',true);renderHead();return}
  if(claims()[v]){setSync('Esa persona ya la ha elegido otra cuenta.',true);renderHead();return}
  saveMine(myList(),v);all()};
+$('gchips').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;gsel=b.dataset.g;renderGroup()};
+$('ranklist').onclick=e=>{const r=e.target.closest('[data-g]');if(r)goGroup(r.dataset.g)};
+$('ranklist').onkeydown=e=>{const r=e.target.closest('[data-g]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goGroup(r.dataset.g)}};
 $('evname').onchange=e=>{S.ev=e.target.value.slice(0,40);saveCfg()};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;cur=b.dataset.m;renderTabs();renderOdds()};
 $('odds').onclick=e=>{const b=e.target.closest('.odd[data-f]');if(!b)return;
