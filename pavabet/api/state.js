@@ -70,6 +70,11 @@ function migrate(s) {
     s.devs = {};
   }
   if (s.ev === OLD_EV) s.ev = NEW_EV;
+  // v6: 200 créditos y partida desde cero (se mantienen las sesiones abiertas)
+  if ((s.defv || 0) < 6) {
+    s.round = (s.round || 0) + 1; s.res = {};
+    for (const p of Object.values(s.players)) { p.round = s.round; p.list = []; }
+  }
   s.defv = DEFV;
 }
 

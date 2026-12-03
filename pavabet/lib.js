@@ -3,8 +3,8 @@
 // b/l/a: probabilidad base y cuánto la mueven el ligoteo (l) y el aguante (a) de cada uno.
 // mu: media esperada (Poisson si no hay sd/sa; normal con sd relativa o sa absoluta).
 
-export const START = 100;
-export const DEFV = 5;
+export const START = 200;
+export const DEFV = 6;
 export const BUCKET = 5000;
 
 export const CATS = [
