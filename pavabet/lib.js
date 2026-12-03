@@ -4,7 +4,7 @@
 // mu: media esperada (Poisson si no hay sd/sa; normal con sd relativa o sa absoluta).
 
 export const START = 200;
-export const DEFV = 6;
+export const DEFV = 7;
 export const BUCKET = 5000;
 
 export const CATS = [
@@ -26,7 +26,7 @@ export const MK = [
   { id: 'vomita', c: 'fiesta', n: 'Echa la pota antes de las 3', d: 'Vómito oficial antes de las 3:00, cualquier noche.', b: .22, l: 0, a: -1 },
   { id: 'cierra', c: 'fiesta', n: 'Cierra la discoteca', d: 'Está dentro cuando encienden las luces.', b: .25, l: .3, a: .9 },
   { id: 'echan', c: 'fiesta', n: 'Le echan del garito', d: 'Un portero le acompaña a la salida.', b: .07, l: .2, a: -.8 },
-  { id: 'kebab', c: 'fiesta', n: 'Kebab o pizza de las 5', d: 'Comida de madrugada antes de dormir.', b: .55, l: 0, a: .3 },
+  { id: 'kebab', c: 'fiesta', n: 'Kebab o pizza de las 5', d: 'Comida de madrugada antes de dormir.', b: .4, l: 0, a: .3 },
   { id: 'desaparece', c: 'fiesta', n: 'Desaparece sin avisar', d: 'Nadie sabe dónde está durante más de una hora.', b: .14, l: .5, a: -.6 },
   { id: 'llora', c: 'fiesta', n: 'Llora borracho', d: 'Lágrimas confirmadas por un testigo.', b: .08, l: -.3, a: -.6 },
   { id: 'mangas', c: 'fiesta', n: 'Sale en manga corta con -5 ºC', d: 'Ni abrigo ni chaqueta en la Cerdanya en diciembre.', b: .1, l: .2, a: -.4 },
@@ -52,7 +52,7 @@ export const MK = [
   { id: 'shisha', c: 'casa', n: 'Se marea con la shisha', d: 'Blanco, sentado y pidiendo agua.', b: .15, l: 0, a: -.7 },
   { id: 'cocina', c: 'casa', n: 'Quema la comida', d: 'Cuando le toca cocinar, salta la alarma o se tira algo.', b: .18, l: 0, a: 0 },
   { id: 'sofa', c: 'casa', n: 'Duerme en el sofá vestido', d: 'Con zapatos incluidos.', b: .2, l: 0, a: -.6 },
-  { id: 'resaca', c: 'casa', n: 'No se levanta antes de las 14:00', d: 'Algún día del viaje.', b: .5, l: 0, a: -.3 },
+  { id: 'resaca', c: 'casa', n: 'No se levanta antes de las 14:00', d: 'Algún día del viaje.', b: .32, l: 0, a: -.3 },
   { id: 'ducha', c: 'casa', n: 'No se ducha en todo el viaje', d: 'Y dice que no hace falta.', b: .1, l: -.8, a: 0 },
   { id: 'friega', c: 'casa', n: 'No friega ni un plato', d: 'En todo el viaje.', b: .3, l: 0, a: 0 },
   { id: 'bpong', c: 'casa', n: 'Gana el torneo de beer pong', d: 'Solo puede ganar uno (o una pareja).', b: .16, l: 0, a: .5 },
@@ -105,14 +105,30 @@ export const isG = m => m && m.who === 'g';
 
 export const DEF = [
   ['Fran', 5, 3, { bus: 2.2, coma: 1.4, vomita: 1.3, cierra: .8, kebab: 1.2, sofa: 2.2, resaca: 1.6, dormir: 1.25, copas: 1.25, chupitos: 1.2, potas: 1.4, esquia: .7, friega: 1.3 }],
-  ['Aleix', 4, 2, { movil: 2.5, echan: 2, coma: 1.9, cierra: 1.5, ex: 1.2, bus: 1.3, llaves: 2.4, desaparece: 2.2, llora: 1.6, calabaza: 1.6, mossos: 1.8, francia: 1.6, dj: 2, copas: 1.4, chupitos: 1.5, potas: 1.6, euros: 1.35, hora: 1.15, karaoke: 1.6 }],
+  ['Aleix', 4, 2, { movil: 1.8, echan: 2, coma: 1.9, cierra: 1.5, ex: 1.2, bus: 1.3, llaves: 2.4, desaparece: 2.2, llora: 1.6, calabaza: 1.6, mossos: 1.8, francia: 1.6, dj: 2, copas: 1.4, chupitos: 1.5, potas: 1.6, euros: 1.35, hora: 1.15, karaoke: 1.6 }],
   ['Janse', 8, 4, { lia: 1.1, sexo: 1.3, vomita: 1.1, coma: 1.2, insta: 1.4, francesa: 1.7, primero: 1.6, pija: 1.2, liadas: 1.4, copas: 1.2, chupitos: 1.2, calabaza: 1.1 }],
   ['Uri', 8, 6, { lia: .85, sexo: 1.15, echan: .6, pija: 3, francesa: .8, calabaza: .45, insta: 1.2, primero: 1.1, ducha: .2, mangas: .5, cocina: .7, liadas: .85, esquia: 1.3 }],
   ['Isan', 6, 2, { coma: 1.5, vomita: 1.4, echan: 1.8, puente: 7, casi: 8, cierra: 1.4, urgencias: 2.5, mangas: 2.6, nievecalz: 2.6, hielo: 1.5, caidas: 1.7, bolas: 2, desaparece: 1.5, mossos: 1.5, copas: 1.45, chupitos: 1.6, hora: 1.15, potas: 1.4, francia: 1.6 }],
   ['Pablo', 5, 3, { movil: 1.6, bus: 1.8, puente: 1.5, echan: .5, kebab: 1.3, coma: 1.6, llaves: 1.8, sofa: 1.6, cocina: 2, resaca: 1.4, friega: 1.5, dormir: 1.2, copas: 1.3, chupitos: 1.3, casi: 1.6, llivia: .6 }],
   ['Guillem R', 4, 6, { ex: 3.5, lia: 1.2, sexo: .9, llora: 2.2, primero: .8, calabaza: 1.4, insta: 1.2, liadas: 1.1, poker: 1.4, bpong: 1.3, llivia: 1.8 }],
 ];
-export const defFriends = () => DEF.map(([name, lig, agu, mod], i) => ({ id: 'p' + i, name, lig, agu, mod }));
+// cuánto le va la fiesta a cada uno: >1 baja sus cuotas de fiesta, bebida y liarla en casa; <1 las sube
+export const FIESTA = { Fran: 1.45, Aleix: 1.55, Janse: 1.45, Isan: 1.55, Uri: .8, Pablo: .85, 'Guillem R': .75 };
+// mercados de fiesta, bebida y liarla (dormir va al revés: los fiesteros duermen menos)
+export const PARTY = ['coma', 'vomita', 'cierra', 'echan', 'kebab', 'desaparece', 'llora', 'mangas', 'francia', 'dj',
+  'movil', 'llaves', 'urgencias', 'mossos', 'bus', 'sofa', 'resaca', 'karaoke', 'shisha', 'bpong', 'nievecalz', 'bolas',
+  'copas', 'chupitos', 'cervezas', 'noches', 'hora', 'potas', 'euros', 'dormir'];
+function withFiesta(name, base) {
+  const fi = FIESTA[name] || 1, mod = { ...base };
+  for (const id of PARTY) {
+    const m = MK.find(q => q.id === id);
+    let k = m.k === 'ou' ? 1 + (fi - 1) * .45 : fi;
+    if (id === 'dormir') k = 1 / k;
+    mod[id] = Math.round((mod[id] || 1) * k * 100) / 100;
+  }
+  return mod;
+}
+export const defFriends = () => DEF.map(([name, lig, agu, mod], i) => ({ id: 'p' + i, name, lig, agu, mod: withFiesta(name, mod) }));
 
 export const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -131,7 +147,7 @@ function factor(m, f, t) {
   return Math.exp((m.l || 0) * (f.lig - 5) / 5 + (m.a || 0) * (f.agu - 5) / 5) * j * dd * modOf(f, m);
 }
 // sí/no: probabilidad de que pase
-export function prob(m, f, t) { return clamp(m.b * factor(m, f, t), .015, .94); }
+export function prob(m, f, t) { return clamp(m.b * factor(m, f, t), .015, .88); }
 // más/menos: lo que se espera
 export function mean(m, f, t) {
   const x = m.mu * factor(m, f, t);
