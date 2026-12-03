@@ -3,15 +3,13 @@
 import { put, head, BlobNotFoundError } from '@vercel/blob';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-const START = 100;
+import { START, DEFV, BUCKET, MK, M, isOU, isG, defFriends, odds, betStatus as bstat } from '../lib.js';
+
 const KEY = 'pavabet/state.json';
-const MARKETS = ['lia', 'sexo', 'coma', 'puente', 'vomita', 'movil', 'ex', 'echan', 'kebab', 'cierra', 'bus'];
-const DEFV = 4;
-const DEF = [["Fran", 5, 3, {"bus": 2.2, "coma": 1.4, "vomita": 1.3, "cierra": 0.8, "kebab": 1.2}], ["Aleix", 4, 2, {"movil": 2.5, "echan": 2, "coma": 1.9, "cierra": 1.5, "ex": 1.2, "bus": 1.3}], ["Janse", 8, 4, {"lia": 1.1, "sexo": 1.3, "vomita": 1.1, "coma": 1.2}], ["Uri", 8, 6, {"lia": 0.85, "sexo": 1.15, "echan": 0.6}], ["Isan", 6, 2, {"coma": 1.5, "vomita": 1.4, "echan": 1.8, "puente": 1.6, "cierra": 1.4}], ["Pablo", 5, 3, {"movil": 1.6, "bus": 1.8, "puente": 1.5, "echan": 0.5, "kebab": 1.3, "coma": 1.6}], ["Guillem R", 4, 6, {"ex": 3.5, "lia": 1.2, "sexo": 0.9}]];
-const defFriends = () => DEF.map(([name, lig, agu, mod], i) => ({ id: 'p' + i, name, lig, agu, mod }));
+const OLD_EV = 'Fiesta del sábado', NEW_EV = 'Viaje a la Cerdanya';
 
 const fresh = () => ({
-  ev: 'Fiesta del sábado', round: 1,
+  ev: NEW_EV, round: 1,
   defv: DEFV, friends: defFriends(),
   res: {}, players: {}, devs: {},
 });
@@ -49,11 +47,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const okDev = d => typeof d === 'string' && /^[a-z0-9]{8,40}$/i.test(d);
 const curList = (s, d) => (d && d.round === s.round && Array.isArray(d.list)) ? d.list : [];
 
-function betStatus(s, b) {
-  const rs = b.sels.map(x => (s.res[x.m] || {})[x.f]);
-  if (b.sels.some((x, i) => rs[i] && rs[i] !== x.side)) return 'lost';
-  return rs.every(Boolean) ? 'won' : 'pending';
-}
+const betStatus = (s, b) => bstat(s.res, b);
 function balance(s, player) {
   let v = START;
   for (const b of curList(s, s.players[player])) { v -= b.stake; if (betStatus(s, b) === 'won') v += Math.round(b.stake * b.o); }
@@ -75,6 +69,7 @@ function migrate(s) {
     }
     s.devs = {};
   }
+  if (s.ev === OLD_EV) s.ev = NEW_EV;
   s.defv = DEFV;
 }
 
@@ -107,7 +102,7 @@ function view(s, dev) {
   const bets = [...ids].filter(p => p && p !== pid)
     .map(p => ({ player: p, round: s.round, list: curList(s, s.players[p]), claimed: on.has(p) }));
   return {
-    ev: s.ev, round: s.round, friends: s.friends, res: s.res, bets,
+    ev: s.ev, round: s.round, friends: s.friends, res: s.res, bets, now: Date.now(),
     me: pid ? { player: pid, round: s.round, list: curList(s, s.players[pid]) } : null,
   };
 }
@@ -142,14 +137,26 @@ function apply(s, dev, b, ip) {
     case 'bet': {
       const x = b.bet || {};
       const stake = Math.floor(+x.stake);
-      if (!Array.isArray(x.sels) || !x.sels.length || x.sels.length > 12) fail('Boleto vacío.');
-      const seen = new Set();
+      if (!Array.isArray(x.sels) || !x.sels.length || x.sels.length > 20) fail('Boleto vacío.');
+      const seen = new Set(), now = Date.now();
+      let moved = false;
       const sels = x.sels.map(t => {
-        if (!MARKETS.includes(t.m) || !ids.has(t.f) || (t.side !== 'si' && t.side !== 'no')) fail('Selección no válida.');
-        if ((s.res[t.m] || {})[t.f]) fail('Ese mercado ya está resuelto.');
-        const k = t.m + t.f; if (seen.has(k)) fail('Selección repetida.'); seen.add(k);
-        return { m: t.m, f: t.f, side: t.side, o: Math.round(clamp(+t.o || 1.01, 1.01, 100) * 100) / 100 };
+        const m = M(t && t.m);
+        if (!m || (t.side !== 'si' && t.side !== 'no')) fail('Selección no válida.');
+        if (isG(m) ? t.f !== 'g' : !ids.has(t.f)) fail('Selección no válida.');
+        if (isOU(m) && !m.lines.includes(+t.l)) fail('Línea no válida.');
+        if ((s.res[t.m] || {})[t.f] != null) fail('Ese mercado ya está resuelto.');
+        const k = t.m + '|' + t.f; if (seen.has(k)) fail('No puedes meter dos veces el mismo mercado de la misma persona.'); seen.add(k);
+        // la cuota la pone la casa: tiene que coincidir con la de los últimos segundos
+        const f = s.friends.find(q => q.id === t.f), l = isOU(m) ? +t.l : undefined;
+        let ok = null;
+        for (let i = 0; i <= 12 && ok == null; i++) { const v = odds(m, f, l, now - i * BUCKET)[t.side]; if (Math.abs(v - (+t.o)) < .006) ok = v; }
+        if (ok == null) moved = true;
+        const sel = { m: t.m, f: t.f, side: t.side, o: ok || 1.01 };
+        if (isOU(m)) sel.l = l;
+        return sel;
       });
+      if (moved) fail('Las cuotas se han movido. Revisa el boleto y vuelve a apostar.');
       if (!(stake >= 1) || stake > balance(s, pid)) fail('No te llega el saldo.');
       const o = Math.round(clamp(sels.reduce((a, t) => a * t.o, 1), 1.01, 100000) * 100) / 100;
       mine.list = curList(s, mine).concat([{ id: Math.random().toString(36).slice(2, 9), sels, stake, o, t: Date.now() }]);
@@ -157,10 +164,14 @@ function apply(s, dev, b, ip) {
       return;
     }
     case 'res': {
-      if (!MARKETS.includes(b.m) || !ids.has(b.f) || (b.v !== 'si' && b.v !== 'no')) fail('Resultado no válido.');
+      const m = M(b.m);
+      if (!m || (isG(m) ? b.f !== 'g' : !ids.has(b.f))) fail('Resultado no válido.');
+      let v = b.v;
+      if (isOU(m)) { v = Math.round(+v * 10) / 10; if (!Number.isFinite(v) || v < 0 || v > 100000) fail('Pon un número válido.'); }
+      else if (v !== 'si' && v !== 'no') fail('Resultado no válido.');
       s.res[b.m] = s.res[b.m] || {};
-      if (s.res[b.m][b.f]) fail('Ese resultado ya estaba marcado.');
-      s.res[b.m][b.f] = b.v;
+      if (s.res[b.m][b.f] != null) fail('Ese resultado ya estaba marcado.');
+      s.res[b.m][b.f] = v;
       return;
     }
     case 'cfg': {
