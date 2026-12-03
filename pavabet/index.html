@@ -153,15 +153,15 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
   <p class="lg" style="margin:10px 16px;font-size:14px">Marca lo que ha ocurrido. Las apuestas se pagan solas en cuanto se resuelven todos sus mercados.</p>
   <div id="reslist"></div></div></section>
 
- <section class="view" id="v-rank"><div class="card box"><h3>Ranking de PavaCoins</h3><div id="ranklist"></div></div></section>
+ <section class="view" id="v-rank"><div class="card box"><h3>Ranking de créditos</h3><div id="ranklist"></div></div></section>
 
  <section class="view" id="v-col"><div class="card box"><h3>La pandilla</h3>
-  <p class="lg" style="margin:10px 16px;font-size:14px">Ajusta el nivel de ligoteo y de aguante de cada uno: las cuotas se recalculan al momento. Los nombres de ejemplo se pueden cambiar.</p>
+  <p class="lg" style="margin:10px 16px;font-size:14px">Ajusta el nivel de ligoteo y de aguante de cada uno: las cuotas se recalculan al momento. Las barras las he puesto yo a ojo: si no estáis de acuerdo, se pueden tocar.</p>
   <div id="frlist"></div>
   <form class="add" id="addf"><input id="addn" placeholder="Añadir colega" aria-label="Nombre del nuevo colega" maxlength="20"><button class="chip">Añadir</button></form></div>
   <button class="danger" id="reset">Nueva noche (borrar apuestas y saldos)</button><span class="msg" id="resetmsg" style="margin-left:10px"></span></section>
 
- <p class="note">Juego entre colegas con PavaCoins de mentira: no hay dinero real. Cada uno empieza con 1.000. Bebed con cabeza y cruzad el puente por el paso de cebra.</p>
+ <p class="note">Juego entre colegas con créditos de mentira: no hay dinero real. Cada uno empieza con 100 créditos. Bebed con cabeza y cruzad el puente por el paso de cebra.</p>
 </main>
 
 <script>
@@ -179,18 +179,18 @@ const MK=[
  {id:'cierra',n:'Cierra la discoteca',d:'Está dentro cuando encienden las luces.',b:.25,l:.3,a:.9},
  {id:'bus',n:'Se duerme en el bus o el taxi',d:'Se pasa de parada o el taxista le despierta.',b:.12,l:0,a:-.5},
 ];
-const K='pavabet.v1';
+const K='pavabet.v2',START=100;
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967295};
 const fmt=n=>n.toLocaleString('es-ES',{maximumFractionDigits:0});
 const f2=n=>n.toFixed(2);
-function fresh(){const fr=['Uri','Pau','Marc','Jordi','Àlex','Nil'].map((n,i)=>({id:uid(),name:n,lig:[7,5,8,4,6,5][i],agu:[6,4,7,3,5,8][i]}));
- return{ev:'Fiesta del sábado',friends:fr,bettor:fr[0].id,bal:Object.fromEntries(fr.map(f=>[f.id,1000])),bets:[],res:{},drift:{}}}
+function fresh(){const fr=['Fran','Aleix','Janse','Uri','Isan','Pablo','Guillem R'].map((n,i)=>({id:uid(),name:n,lig:[7,6,8,5,4,7,3][i],agu:[6,8,4,7,5,3,9][i]}));
+ return{ev:'Fiesta del sábado',friends:fr,bettor:fr[0].id,bal:Object.fromEntries(fr.map(f=>[f.id,START])),bets:[],res:{},drift:{}}}
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!S.friends)S=fresh();
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
-let cur='lia',slip=[],prev={},view='apostar',stake=10;
+let cur='lia',slip=[],prev={},view='apostar',stake=5;
 const $=id=>document.getElementById(id);
 const F=id=>S.friends.find(f=>f.id===id);
 const M=id=>MK.find(m=>m.id===id);
@@ -204,7 +204,7 @@ function odds(m,f){const p=prob(m,f);return{si:Math.max(1.01,Math.round(.92/p*10
 
 function renderHead(){
  $('bettor').innerHTML=S.friends.map(f=>`<option value="${f.id}"${f.id===S.bettor?' selected':''}>${esc(f.name)}</option>`).join('');
- $('bal').textContent=fmt(S.bal[S.bettor]??0)+' PC';
+ $('bal').textContent=fmt(S.bal[S.bettor]??0)+' créditos';
  const np=S.bets.filter(b=>b.st==='pending').length;$('npend').hidden=!np;$('npend').textContent=np;
  $('evname').value=S.ev}
 
@@ -232,16 +232,16 @@ function renderSlip(){
  if(!slip.length){$('slipfoot').innerHTML='';return}
  const o=slipOdds(),bal=S.bal[S.bettor]??0;
  $('slipfoot').innerHTML=`<div class="row"><span>Cuota total</span><strong>${f2(o)}</strong></div>
-  <div class="stake"><input id="stake" type="number" min="1" inputmode="numeric" value="${stake}" aria-label="Importe"><button class="chip" data-add="10">+10</button><button class="chip" data-add="50">+50</button><button class="chip" data-add="all">Todo</button></div>
-  <div class="row"><span>Ganancia posible</span><strong id="win">${fmt(stake*o)} PC</strong></div>
-  <button class="go" id="place"${stake>0&&stake<=bal?'':' disabled'}>Apostar ${fmt(stake)} PC</button>
+  <div class="stake"><input id="stake" type="number" min="1" inputmode="numeric" value="${stake}" aria-label="Importe"><button class="chip" data-add="5">+5</button><button class="chip" data-add="10">+10</button><button class="chip" data-add="all">Todo</button></div>
+  <div class="row"><span>Ganancia posible</span><strong id="win">${fmt(stake*o)} créditos</strong></div>
+  <button class="go" id="place"${stake>0&&stake<=bal?'':' disabled'}>Apostar ${fmt(stake)} créditos</button>
   <div class="msg" id="smsg">${stake>bal?'No te llega el saldo.':''}</div>`}
 
 function betHTML(b){
  const sel=b.sels.map(s=>{const r=(S.res[s.m]||{})[s.f];const ic=!r?'':r===s.side?' ✓':' ✗';
   return `${esc(F(s.f)?.name||'?')} · ${esc(M(s.m).n)}: ${s.side==='si'?'Sí':'No'} (${f2(s.o)})${ic}`}).join('<br>');
  const lab={pending:'Pendiente',won:'Ganada',lost:'Perdida'}[b.st];
- return `<div class="bet"><div class="hd"><strong>${esc(F(b.by)?.name||'?')} · ${fmt(b.stake)} PC a ${f2(b.o)}</strong><span class="tag ${b.st}">${lab}${b.st==='won'?' +'+fmt(b.stake*b.o):''}</span></div><div class="lg">${sel}</div></div>`}
+ return `<div class="bet"><div class="hd"><strong>${esc(F(b.by)?.name||'?')} · ${fmt(b.stake)} créditos a ${f2(b.o)}</strong><span class="tag ${b.st}">${lab}${b.st==='won'?' +'+fmt(b.stake*b.o):''}</span></div><div class="lg">${sel}</div></div>`}
 function renderBets(){
  $('misw').textContent=F(S.bettor)?.name||'';
  const mine=S.bets.filter(b=>b.by===S.bettor).slice().reverse();
@@ -254,7 +254,7 @@ function renderRes(){
 
 function renderRank(){
  const l=S.friends.map(f=>({f,b:S.bal[f.id]??0})).sort((a,b)=>b.b-a.b),mx=Math.max(1,...l.map(x=>x.b));
- $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}</span><b>${fmt(x.b)} PC</b><div class="bar"><i style="width:${x.b/mx*100}%"></i></div></div>`).join('')}
+ $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${x.b/mx*100}%"></i></div></div>`).join('')}
 
 function renderCol(){
  $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${f.id}"><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre"><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${f.id}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('')}
@@ -285,7 +285,7 @@ $('slip').addEventListener('click',e=>{const t=e.target;
   S.bal[S.bettor]=bal-stake;S.bets.push({id:uid(),by:S.bettor,sels:slip.map(s=>({...s})),stake,o:Math.round(slipOdds()*100)/100,st:'pending',t:Date.now()});
   slip=[];save();all();$('sels').innerHTML='<div class="empty" style="color:var(--up);font-weight:600">¡Apuesta hecha! Mírala en Mis apuestas.</div>'}});
 $('slip').addEventListener('input',e=>{if(e.target.id!=='stake')return;stake=Math.max(0,Math.floor(+e.target.value||0));
- const bal=S.bal[S.bettor]||0;$('win').textContent=fmt(stake*slipOdds())+' PC';const p=$('place');p.disabled=!(stake>0&&stake<=bal);p.textContent='Apostar '+fmt(stake)+' PC';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
+ const bal=S.bal[S.bettor]||0;$('win').textContent=fmt(stake*slipOdds())+' créditos';const p=$('place');p.disabled=!(stake>0&&stake<=bal);p.textContent='Apostar '+fmt(stake)+' créditos';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
 $('reslist').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const t=b.parentElement,m=t.dataset.m,f=t.dataset.f;
  S.res[m]=S.res[m]||{};const was=S.res[m][f];
  /* un resultado marcado ya se ha pagado: es definitivo */
@@ -297,9 +297,9 @@ $('frlist').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)re
  if(S.bets.some(b=>b.by===id||b.sels.some(s=>s.f===id))){$('resetmsg').textContent='No se puede quitar: tiene apuestas en juego.';return}
  if(S.friends.length<=1)return;S.friends=S.friends.filter(f=>f.id!==id);delete S.bal[id];if(S.bettor===id)S.bettor=S.friends[0].id;slip=slip.filter(s=>s.f!==id);save();all();renderCol()});
 $('addf').onsubmit=e=>{e.preventDefault();const n=$('addn').value.trim();if(!n)return;const f={id:uid(),name:n.slice(0,20),lig:5,agu:5};
- S.friends.push(f);S.bal[f.id]=1000;$('addn').value='';save();all();renderCol()};
+ S.friends.push(f);S.bal[f.id]=START;$('addn').value='';save();all();renderCol()};
 let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('resetmsg').textContent='Pulsa otra vez para confirmar.';setTimeout(()=>{armed=0;$('resetmsg').textContent=''},4000);return}
- armed=0;S.bets=[];S.res={};S.drift={};S.friends.forEach(f=>S.bal[f.id]=1000);slip=[];prev={};save();all();$('resetmsg').textContent='Noche nueva: todos a 1.000 PC.'};
+ armed=0;S.bets=[];S.res={};S.drift={};S.friends.forEach(f=>S.bal[f.id]=START);slip=[];prev={};save();all();$('resetmsg').textContent='Noche nueva: todos a '+START+' créditos.'};
 
 setInterval(()=>{if(document.hidden)return;
  for(let i=0;i<3;i++){const m=MK[Math.floor(Math.random()*MK.length)],f=S.friends[Math.floor(Math.random()*S.friends.length)];if(!f)continue;
