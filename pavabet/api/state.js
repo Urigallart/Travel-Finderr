@@ -20,7 +20,7 @@ async function load(force) {
   if (!url) {
     try { url = (await head(KEY)).url; }
     catch (e) {
-      if (e && /not.?found/i.test(e.name + ' ' + e.message)) { mem = mem || fresh(); memAt = Date.now(); return mem; }
+      if (e && /not.?found/i.test(e.name + ' ' + e.message)) { await save(mem || fresh()); return mem; }
       throw e;
     }
   }
@@ -127,7 +127,7 @@ function apply(s, dev, b) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const dev = String(req.headers['x-dev'] || '');
+  const dev = String(req.headers['x-dev'] || (req.query && req.query.dev) || '');
   if (!okDev(dev)) return res.status(400).json({ error: 'Falta el identificador del móvil.' });
   try {
     if (req.method === 'GET') return res.status(200).json(view(await load(false), dev));
