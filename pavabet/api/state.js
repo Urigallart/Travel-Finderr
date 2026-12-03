@@ -1,6 +1,6 @@
 // PavaBet: estado compartido de la partida, guardado en Vercel Blob.
 // El servidor es quien manda: comprueba saldos, quién es quién y que un resultado no se cambie.
-import { put, head } from '@vercel/blob';
+import { put, head, BlobNotFoundError } from '@vercel/blob';
 
 const START = 100;
 const KEY = 'pavabet/state.json';
@@ -20,7 +20,7 @@ async function load(force) {
   if (!url) {
     try { url = (await head(KEY)).url; }
     catch (e) {
-      if (e && /not.?found/i.test(e.name + ' ' + e.message)) { await save(mem || fresh()); return mem; }
+      if (e instanceof BlobNotFoundError || (e && /not.?found|does not exist/i.test(e.name + ' ' + e.message))) { await save(mem || fresh()); return mem; }
       throw e;
     }
   }
