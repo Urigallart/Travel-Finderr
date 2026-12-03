@@ -147,7 +147,7 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
   </div>
  </section>
 
- <section class="view" id="v-mis"><div class="card box"><h3>Apuestas de <span id="misw"></span></h3><div id="mylist"></div></div>
+ <section class="view" id="v-mis"><div class="card box"><h3><span>Apuestas de <span id="misw"></span></span></h3><div id="mylist"></div></div>
   <div class="card box"><h3>Todas las apuestas del grupo</h3><div id="alllist"></div></div></section>
 
  <section class="view" id="v-res"><div class="card box"><h3>¿Qué ha pasado esta noche?</h3>
@@ -192,7 +192,8 @@ const $=id=>document.getElementById(id);
 const M=id=>MK.find(m=>m.id===id);
 
 let S={ev:'Fiesta del sábado',round:1,friends:DEF.map(([n,l,a],i)=>({id:'p'+i,name:n,lig:l,agu:a})),res:{},bets:{}};
-let mode='local',db=null,me='L',owner=true,sel='p0',resDocs=[];
+let mode='local',db=null,me='L',owner=true,sel='p0',resDocs=[],API=false;
+let DEV='';try{DEV=localStorage.getItem('pavabet.dev')||'';if(!/^[a-z0-9]{8,40}$/.test(DEV)){DEV=(uid()+uid()+uid()).slice(0,18);localStorage.setItem('pavabet.dev',DEV)}}catch(e){DEV=(uid()+uid()).slice(0,14)}
 try{const L=JSON.parse(localStorage.getItem(K));if(L&&L.S&&Array.isArray(L.S.friends)){S=L.S;sel=L.sel||sel}}catch(e){}
 const F=id=>S.friends.find(f=>f.id===id);
 const meKey=()=>mode==='local'?'L_'+sel:me;
@@ -220,12 +221,14 @@ function claims(){const c={};for(const[k,d]of Object.entries(S.bets))if(d&&d.pla
 
 function setSync(t,bad){const e=$('sync');e.textContent=t;e.style.color=bad?'var(--down)':''}
 
-function saveMine(list,player){const d={player,round:S.round,list};S.bets[meKey()]=d;
+function saveMine(list,player){const pl=myList().length,pp=myPlayer();const d={player,round:S.round,list};S.bets[meKey()]=d;
+ if(API){send(list.length>pl&&pp===player?{op:'bet',bet:list[list.length-1]}:{op:'claim',player});return}
  if(mode==='local')persist();else queue(()=>db.doc('bets/'+me).set(d))}
 function saveRes(m,f,v){S.res[m]=S.res[m]||{};S.res[m][f]=v;
+ if(API){send({op:'res',m,f,v});return}
  if(mode==='local')persist();else queue(()=>db.doc('res/'+S.round+'_'+m+'_'+f).set({round:S.round,m,f,v}))}
 let cfgT;function saveCfg(now){if(mode==='local'){persist();return}
- clearTimeout(cfgT);const go=()=>queue(()=>db.doc('cfg/main').set({ev:S.ev,round:S.round,friends:S.friends}));if(now)go();else cfgT=setTimeout(go,700)}
+ clearTimeout(cfgT);if(API){const g=()=>send({op:'cfg',ev:S.ev,friends:S.friends});if(now)g();else cfgT=setTimeout(g,700);return}const go=()=>queue(()=>db.doc('cfg/main').set({ev:S.ev,round:S.round,friends:S.friends}));if(now)go();else cfgT=setTimeout(go,700)}
 
 function renderHead(){
  const p=myPlayer(),c=claims();
@@ -322,7 +325,7 @@ $('frlist').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)re
 $('addf').onsubmit=e=>{e.preventDefault();const n=$('addn').value.trim();if(!n)return;
  S.friends.push({id:'p'+uid(),name:n.slice(0,20),lig:5,agu:5});$('addn').value='';saveCfg(true);all();renderCol()};
 let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('resetmsg').textContent='Pulsa otra vez para confirmar.';setTimeout(()=>{armed=0;$('resetmsg').textContent=''},4000);return}
- armed=0;S.round++;S.res={};if(mode==='local')S.bets={};slip=[];prev={};saveCfg(true);all();$('resetmsg').textContent='Noche nueva: todos a '+START+' créditos.'};
+ armed=0;S.round++;S.res={};if(mode==='local')S.bets={};slip=[];prev={};if(API)send({op:'reset'});else saveCfg(true);all();$('resetmsg').textContent='Noche nueva: todos a '+START+' créditos.'};
 
 setInterval(()=>{if(document.hidden)return;renderOdds();
  let ch=false;slip.forEach(s=>{const f=F(s.f);if(!f)return;const n=odds(M(s.m),f)[s.side];if(n!==s.o){s.o=n;ch=true}});
@@ -332,9 +335,22 @@ function rebuildRes(){if(mode!=='shared')return;S.res={};
  for(const r of resDocs){if(!r||r.round!==S.round||!M(r.m)||(r.v!=='si'&&r.v!=='no'))continue;(S.res[r.m]=S.res[r.m]||{})[r.f]=r.v}}
 function cleanFriends(a){return a.filter(f=>f&&typeof f.id==='string').map(f=>({id:f.id,name:String(f.name||'?').slice(0,20),lig:num(f.lig,0,10,5),agu:num(f.agu,0,10,5)}))}
 
+let busy=0;
+async function api(body){const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',headers:{'x-dev':DEV,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'No se ha podido conectar.');return j}
+function applyView(v){if(!v||!Array.isArray(v.friends))return;if(typeof v.ev==='string')S.ev=v.ev.slice(0,40);S.round=num(v.round,1,1e6,1);S.friends=cleanFriends(v.friends);
+ S.res={};for(const m of MK){const o=(v.res||{})[m.id];if(o&&typeof o==='object')for(const[f,x]of Object.entries(o))if(x==='si'||x==='no')(S.res[m.id]=S.res[m.id]||{})[f]=x}
+ S.bets={};(v.bets||[]).forEach((b,i)=>{if(b&&typeof b.player==='string')S.bets['o'+i]={player:b.player,round:num(b.round,0,1e6,0),list:Array.isArray(b.list)?b.list:[]}});
+ if(v.me&&typeof v.me.player==='string')S.bets[me]={player:v.me.player,round:num(v.me.round,0,1e6,0),list:Array.isArray(v.me.list)?v.me.list:[]};
+ all()}
+function send(body){busy++;all();api(body).then(v=>{applyView(v);setSync('En directo: cada móvil con sus créditos y sus apuestas.')}).catch(e=>{setSync(e.message,true);api().then(applyView).catch(()=>{})}).finally(()=>busy--)}
+async function poll(){if(document.hidden||busy)return;try{applyView(await api());setSync('En directo: cada móvil con sus créditos y sus apuestas.')}catch(e){setSync('Sin conexión con la partida; reintentando…',true)}}
+
 all();setSync('Modo local: todo se guarda en este móvil.');
 (async()=>{try{
- if(!window.claude?.use)return;
+ if(!window.claude?.use){if(!/^https?:/.test(location.protocol))return;
+  try{const v=await api();API=true;mode='shared';me=DEV;owner=true;slip=[];applyView(v);setSync('En directo: cada móvil con sus créditos y sus apuestas.');setInterval(poll,4000);document.addEventListener('visibilitychange',poll)}catch(e){}
+  return}
  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
  if(!d||!u)return;const id=await u.id();if(!id)return;
  const cw=await u.can('data.write');if(cw===false){setSync('Solo puedes mirar: pide que te inviten con permiso para editar.',true)}
