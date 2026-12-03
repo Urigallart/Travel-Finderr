@@ -113,7 +113,16 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 .note{font-size:13px;color:var(--mute);margin:18px 0 0}
 .danger{border:1px solid var(--down);color:var(--down);background:none;border-radius:8px;min-height:44px;padding:0 14px;font-weight:600}
 .mobslip{display:none}
-@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.slip{position:static}}
+.stk label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.stake input::placeholder{color:var(--mute)}
+.shut{display:none;border:0;background:none;color:var(--mute);font-size:24px;width:40px;height:40px;border-radius:8px}
+.slipbar{display:none}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.slip{position:static}
+ .slip.open{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:40;max-height:80vh;overflow:auto;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px #0006;padding-bottom:env(safe-area-inset-bottom)}
+ .slip.open .shut{display:inline-block}
+ .slipbar.on{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:35;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:14px;background:var(--acc);color:#fff;padding:0 18px;min-height:54px;font:700 20px/1 "Barlow Condensed",sans-serif;box-shadow:0 8px 24px #0005}
+ .shade{position:fixed;inset:0;background:#0007;z-index:39}
+}
 @media(max-width:600px){
  th,td{padding:8px 10px}th.c{width:84px}.odd{font-size:19px;min-height:46px}
  .fr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fr input[type=text]{grid-column:1/-1}
@@ -148,11 +157,13 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
     <table><thead><tr><th>Colega</th><th class="c">Sí</th><th class="c">No</th></tr></thead><tbody id="odds"></tbody></table>
    </div>
    <aside class="card slip" id="slip">
-    <h3>Boleto <span id="slipn" style="font-size:16px;font-weight:600"></span></h3>
+    <h3><span>Boleto <span id="slipn" style="font-size:16px;font-weight:600"></span></span><button class="shut" id="shut" aria-label="Cerrar boleto">×</button></h3>
     <div id="sels"></div>
     <div class="foot" id="slipfoot"></div>
    </aside>
   </div>
+  <div class="shade" id="shade" hidden></div>
+  <button class="slipbar" id="slipbar" type="button"></button>
  </section>
 
  <section class="view" id="v-mis"><div class="card box"><h3><span>Apuestas de <span id="misw"></span></span></h3><div id="mylist"></div></div></section>
@@ -217,7 +228,7 @@ const persist=()=>{if(mode!=='local')return;try{localStorage.setItem(K,JSON.stri
 let q=Promise.resolve();
 const queue=fn=>{q=q.then(fn).catch(e=>{setSync('No se ha podido guardar: '+(e?.message||'error'),true)})};
 
-let cur='lia',slip=[],prev={},view='apostar',stake=5;
+let cur='lia',slip=[],prev={},view='apostar',stake=0;
 
 function drift(k){const t=Math.floor(Date.now()/5000),h=hash(k),g=hash(k+'x');
  return 1+.14*Math.sin(t*(.05+h*.08)+h*6.28)+.06*Math.sin(t*(.21+g*.2)+g*6.28)}
@@ -274,9 +285,9 @@ function renderSlip(){
  const p=myPlayer();if(!p){$('slipfoot').innerHTML='<div class="msg">Elige arriba quién eres para poder apostar.</div>';return}
  const o=slipOdds(),bal=balance(p);
  $('slipfoot').innerHTML=`<div class="row"><span>Cuota total</span><strong>${f2(o)}</strong></div>
-  <div class="stake"><input id="stake" type="number" min="1" inputmode="numeric" value="${stake}" aria-label="Importe"><button class="chip" data-add="5">+5</button><button class="chip" data-add="10">+10</button><button class="chip" data-add="all">Todo</button></div>
+  <div class="stk"><label for="stake">Establece cantidad</label><div class="stake"><input id="stake" type="number" min="1" inputmode="numeric" value="${stake||''}" placeholder="Establece cantidad"><button class="chip" data-add="5">+5</button><button class="chip" data-add="10">+10</button><button class="chip" data-add="all">Todo</button></div></div>
   <div class="row"><span>Ganancia posible</span><strong id="win">${fmt(stake*o)} créditos</strong></div>
-  <button class="go" id="place"${stake>0&&stake<=bal?'':' disabled'}>Apostar ${fmt(stake)} créditos</button>
+  <button class="go" id="place"${stake>0&&stake<=bal?'':' disabled'}>${stake>0?'Apostar '+fmt(stake)+' créditos':'Establece cantidad'}</button>
   <div class="msg" id="smsg">${stake>bal?'No te llega el saldo.':''}</div>`}
 
 function betHTML(b){const st=status(b);
@@ -317,7 +328,7 @@ function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();
 
 $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
- document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));renderCol()};
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));renderCol();closeSlip()};
 $('bettor').onchange=e=>{const v=e.target.value;if(!v)return;
  if(mode==='local'){sel=v;persist();all();return}
  if(myList().length&&v!==myPlayer()){setSync('Ya tienes apuestas esta noche: no puedes cambiar de persona.',true);renderHead();return}
@@ -332,15 +343,21 @@ $('odds').onclick=e=>{const b=e.target.closest('.odd[data-f]');if(!b)return;
  const f=b.dataset.f,side=b.dataset.s,o=odds(M(cur),F(f))[side];
  const i=slip.findIndex(s=>s.m===cur&&s.f===f);
  if(i>=0&&slip[i].side===side)slip.splice(i,1);else if(i>=0)slip[i]={m:cur,f,side,o};else slip.push({m:cur,f,side,o});
- renderOdds();renderSlip()};
+ renderOdds();renderSlip();if(slip.length)openSlip(true);else closeSlip()};
+const narrow=()=>matchMedia('(max-width:900px)').matches;
+function openSlip(focus){if(narrow()){$('slip').classList.add('open');$('shade').hidden=false}bar();
+ if(focus)setTimeout(()=>{const i=$('stake');if(i){i.focus();i.select()}},60)}
+function closeSlip(){$('slip').classList.remove('open');$('shade').hidden=true;bar()}
+function bar(){const b=$('slipbar'),on=slip.length&&!$('slip').classList.contains('open')&&view==='apostar';b.classList.toggle('on',!!on);b.innerHTML=on?`<span>Boleto · ${slip.length}</span><span>Cuota ${f2(slipOdds())}</span>`:''}
+$('slipbar').onclick=()=>openSlip(true);$('shade').onclick=closeSlip;$('shut').onclick=closeSlip;
 $('slip').addEventListener('click',e=>{const t=e.target,p=myPlayer();
- if(t.dataset.rm!=null){slip.splice(+t.dataset.rm,1);renderOdds();renderSlip()}
+ if(t.dataset.rm!=null){slip.splice(+t.dataset.rm,1);renderOdds();renderSlip();if(!slip.length)closeSlip()}
  else if(t.dataset.add){stake=t.dataset.add==='all'?Math.max(0,balance(p)):stake+ +t.dataset.add;renderSlip()}
  else if(t.id==='place'){if(!p)return;const bal=balance(p);if(stake<=0||stake>bal)return;
   saveMine([...myList(),{id:uid(),sels:slip.map(s=>({...s})),stake,o:Math.round(slipOdds()*100)/100,t:Date.now()}],p);
-  slip=[];all();$('sels').innerHTML='<div class="empty" style="color:var(--up);font-weight:600">¡Apuesta hecha! Mírala en Mis apuestas.</div>'}});
+  slip=[];stake=0;all();$('sels').innerHTML='<div class="empty" style="color:var(--up);font-weight:600">¡Apuesta hecha! Mírala en Mis apuestas.</div>';setTimeout(()=>{if(!slip.length){closeSlip();renderSlip()}},1500)}});
 $('slip').addEventListener('input',e=>{if(e.target.id!=='stake')return;stake=Math.max(0,Math.floor(+e.target.value||0));
- const bal=balance(myPlayer());$('win').textContent=fmt(stake*slipOdds())+' créditos';const pl=$('place');pl.disabled=!(stake>0&&stake<=bal);pl.textContent='Apostar '+fmt(stake)+' créditos';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
+ const bal=balance(myPlayer());$('win').textContent=fmt(stake*slipOdds())+' créditos';const pl=$('place');pl.disabled=!(stake>0&&stake<=bal);pl.textContent=stake>0?'Apostar '+fmt(stake)+' créditos':'Establece cantidad';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
 $('reslist').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const t=b.parentElement,m=t.dataset.m,f=t.dataset.f;
  /* un resultado marcado ya se ha pagado: es definitivo */
  if(resOf(m,f)||b.dataset.r==='na')return;saveRes(m,f,b.dataset.r);slip=slip.filter(s=>!(s.m===m&&s.f===f));all()};
@@ -357,7 +374,7 @@ let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('resetmsg').textContent
 
 setInterval(()=>{if(document.hidden)return;renderOdds();
  let ch=false;slip.forEach(s=>{const f=F(s.f);if(!f)return;const n=odds(M(s.m),f)[s.side];if(n!==s.o){s.o=n;ch=true}});
- if(ch&&!document.activeElement?.closest('#slip'))renderSlip()},5000);
+ if(ch&&!document.activeElement?.closest('#slip'))renderSlip();if(ch)bar()},5000);
 
 function rebuildRes(){if(mode!=='shared')return;S.res={};
  for(const r of resDocs){if(!r||r.round!==S.round||!M(r.m)||(r.v!=='si'&&r.v!=='no'))continue;(S.res[r.m]=S.res[r.m]||{})[r.f]=r.v}}
