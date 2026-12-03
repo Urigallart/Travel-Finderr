@@ -5,9 +5,9 @@ import { put, head, BlobNotFoundError } from '@vercel/blob';
 const START = 100;
 const KEY = 'pavabet/state.json';
 const MARKETS = ['lia', 'sexo', 'coma', 'puente', 'vomita', 'movil', 'ex', 'echan', 'kebab', 'cierra', 'bus'];
-const DEFV = 2;
-const DEF = [["Fran", 5, 3, "Se duerme en cualquier sitio, pero no perdona una fiesta", {"bus": 2.2, "coma": 1.4, "vomita": 1.3, "cierra": 0.8, "kebab": 1.2}], ["Aleix", 4, 2, "Un desastre: perdió el móvil en Barcelona y te suelta chapas", {"movil": 2.5, "echan": 2, "coma": 1.9, "cierra": 1.5, "ex": 1.2, "bus": 1.3}], ["Janse", 8, 4, "Ligón de los de verdad y bebe bastante", {"lia": 1.1, "sexo": 1.3, "vomita": 1.1, "coma": 1.2}], ["Uri", 8, 6, "Guapete y ligón, pero solo con pijas: exclusivo", {"lia": 0.85, "sexo": 1.15, "echan": 0.6}], ["Isan", 6, 2, "Reventado y loco, el típico rustido", {"coma": 1.5, "vomita": 1.4, "echan": 1.8, "puente": 1.6, "cierra": 1.4}], ["Pablo", 5, 3, "Empanado, pilla cogorzas pero va chill", {"movil": 1.6, "bus": 1.8, "puente": 1.5, "echan": 0.5, "kebab": 1.3, "coma": 1.6}], ["Guillem R", 4, 6, "Recién dejado por la ex y con ganas de liarse ya", {"ex": 3.5, "lia": 1.2, "sexo": 0.9}]];
-const defFriends = () => DEF.map(([name, lig, agu, bio, mod], i) => ({ id: 'p' + i, name, lig, agu, bio, mod }));
+const DEFV = 3;
+const DEF = [["Fran", 5, 3, {"bus": 2.2, "coma": 1.4, "vomita": 1.3, "cierra": 0.8, "kebab": 1.2}], ["Aleix", 4, 2, {"movil": 2.5, "echan": 2, "coma": 1.9, "cierra": 1.5, "ex": 1.2, "bus": 1.3}], ["Janse", 8, 4, {"lia": 1.1, "sexo": 1.3, "vomita": 1.1, "coma": 1.2}], ["Uri", 8, 6, {"lia": 0.85, "sexo": 1.15, "echan": 0.6}], ["Isan", 6, 2, {"coma": 1.5, "vomita": 1.4, "echan": 1.8, "puente": 1.6, "cierra": 1.4}], ["Pablo", 5, 3, {"movil": 1.6, "bus": 1.8, "puente": 1.5, "echan": 0.5, "kebab": 1.3, "coma": 1.6}], ["Guillem R", 4, 6, {"ex": 3.5, "lia": 1.2, "sexo": 0.9}]];
+const defFriends = () => DEF.map(([name, lig, agu, mod], i) => ({ id: 'p' + i, name, lig, agu, mod }));
 
 const fresh = () => ({
   ev: 'Fiesta del sábado', round: 1,
@@ -62,11 +62,11 @@ function balance(s, player) {
   return v;
 }
 
-// aplica los perfiles nuevos (notas, descripción y ajustes por mercado) a una partida ya empezada
+// aplica los perfiles nuevos (notas y ajustes por mercado) a una partida ya empezada
 function migrate(s) {
   if (s.defv === DEFV) return;
   const d = defFriends();
-  s.friends = s.friends.map(f => { const x = d.find(q => q.id === f.id); return x ? { ...f, lig: x.lig, agu: x.agu, bio: x.bio, mod: x.mod } : f; });
+  s.friends = s.friends.map(f => { const x = d.find(q => q.id === f.id); return x ? { id: f.id, name: f.name, lig: x.lig, agu: x.agu, mod: x.mod } : f; });
   s.defv = DEFV;
 }
 
@@ -124,8 +124,8 @@ function apply(s, dev, b) {
         const next = b.friends.filter(f => f && typeof f.id === 'string' && /^[a-z0-9]{1,20}$/i.test(f.id)).map(f => ({
           id: f.id, name: String(f.name || '?').slice(0, 20) || '?',
           lig: clamp(Math.round(+f.lig) || 0, 0, 10), agu: clamp(Math.round(+f.agu) || 0, 0, 10),
-          // la descripción y los ajustes por mercado no se tocan desde los móviles
-          bio: (s.friends.find(q => q.id === f.id) || {}).bio || '', mod: (s.friends.find(q => q.id === f.id) || {}).mod || {},
+          // los ajustes por mercado no se tocan desde los móviles
+          mod: (s.friends.find(q => q.id === f.id) || {}).mod || {},
         }));
         // nadie que ya juega o tiene apuestas puede desaparecer
         const keep = new Set(next.map(f => f.id));
