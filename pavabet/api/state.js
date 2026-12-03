@@ -151,7 +151,7 @@ function apply(s, dev, b, ip) {
         if (isG(m) ? t.f !== 'g' : !ids.has(t.f)) fail('Selección no válida.');
         if (isOU(m) && !m.lines.includes(+t.l)) fail('Línea no válida.');
         if ((s.res[t.m] || {})[t.f] != null) fail('Ese mercado ya está resuelto.');
-        const k = t.m + '|' + t.f; if (seen.has(k)) fail('No puedes meter dos veces el mismo mercado de la misma persona.'); seen.add(k);
+        if (seen.has(t.m)) fail('Solo puedes meter una selección de cada mercado en el boleto.'); seen.add(t.m);
         // la cuota la pone la casa: tiene que coincidir con la de los últimos segundos
         const f = s.friends.find(q => q.id === t.f), l = isOU(m) ? +t.l : undefined;
         let ok = null;

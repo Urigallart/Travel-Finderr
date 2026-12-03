@@ -306,7 +306,7 @@ const slipOdds=()=>slip.reduce((a,s)=>a*s.o,1);
 function renderSlip(){
  $('slipn').textContent=slip.length?(slip.length>1?`Combinada · ${slip.length}`:'Simple'):'';
  $('sels').innerHTML=slip.length?slip.map((s,i)=>`<div class="sl"><div><strong>${esc(nameOf(s.f))}</strong> · ${esc(sideLabel(M(s.m),s))}<div class="lg" style="font-size:13px">${esc(M(s.m).n)}</div></div><b>${f2(s.o)}</b><button class="x" data-rm="${i}" aria-label="Quitar">×</button></div>`).join('')
-  :'<div class="empty">Toca una cuota para añadirla al boleto. Con varias se hace una combinada.</div>';
+  :'<div class="empty">Toca una cuota para añadirla al boleto. Con varias se hace una combinada (una por mercado).</div>';
  if(!slip.length){$('slipfoot').innerHTML='';return}
  const p=myPlayer();if(!p){$('slipfoot').innerHTML='<div class="msg">Elige arriba quién eres para poder apostar.</div>';return}
  const o=slipOdds(),bal=balance(p);
@@ -377,8 +377,9 @@ $('lines').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lsel[cu
 $('odds').onclick=e=>{const b=e.target.closest('.odd[data-f]');if(!b)return;
  const m=M(b.dataset.m),f=b.dataset.f,side=b.dataset.s,l=b.dataset.l!=null?+b.dataset.l:undefined,o=odds(m,f==='g'?null:F(f),l)[side];
  const x={m:m.id,f,side,o};if(l!=null)x.l=l;
- const i=slip.findIndex(s=>s.m===m.id&&s.f===f);
- if(i>=0&&slip[i].side===side&&slip[i].l===x.l)slip.splice(i,1);else if(i>=0)slip[i]=x;else if(slip.length>=20){setSync('Máximo 20 selecciones por boleto.',true);return}else slip.push(x);
+ /* una sola selección por mercado: si tocas a otro en el mismo mercado, cambia */
+ const i=slip.findIndex(s=>s.m===m.id);
+ if(i>=0&&slip[i].f===f&&slip[i].side===side&&slip[i].l===x.l)slip.splice(i,1);else if(i>=0)slip[i]=x;else if(slip.length>=20){setSync('Máximo 20 selecciones por boleto.',true);return}else slip.push(x);
  renderOdds();renderSlip();if(slip.length)openSlip(true);else closeSlip()};
 const narrow=()=>matchMedia('(max-width:900px)').matches;
 function openSlip(focus){if(narrow()){$('slip').classList.add('open');$('shade').hidden=false}bar();
