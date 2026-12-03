@@ -75,6 +75,12 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 .row strong{font:700 22px/1 "Barlow Condensed",sans-serif}
 .stake{display:flex;gap:6px}
 .stake input{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;font-size:16px}
+dialog.lg-in{border:0;border-radius:14px;padding:20px;background:var(--panel);color:var(--ink);width:min(340px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog.lg-in::backdrop{background:rgba(0,0,0,.55)}
+dialog.lg-in h3{margin:0 0 6px;font-size:20px}dialog.lg-in p{margin:0 0 12px;font-size:14px;opacity:.8}
+dialog.lg-in input{width:100%;box-sizing:border-box;min-height:48px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 12px;font-size:20px;letter-spacing:.15em;text-transform:uppercase}
+dialog.lg-in .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+dialog.lg-in .er{color:var(--down);font-size:14px;min-height:20px;margin-top:6px}
 .chip{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:0 10px;min-height:44px;font-weight:600;font-size:14px}
 .go{min-height:50px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:700 22px/1 "Barlow Condensed",sans-serif}
 .go:disabled{opacity:.5;cursor:default}
@@ -163,6 +169,9 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
    </aside>
   </div>
   <div class="shade" id="shade" hidden></div>
+  <dialog class="lg-in" id="dlg"><form id="dlgf" method="dialog"><h3 id="dlgt">Entrar</h3><p>Pon tu código secreto. Sin él nadie puede apostar con tu nombre.</p>
+   <input id="dlgc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Código secreto"><div class="er" id="dlgm" role="alert"></div>
+   <div class="row"><button type="button" class="chip" id="dlgx">Cancelar</button><button class="go" id="dlgok" style="width:auto;padding:0 18px">Entrar</button></div></form></dialog>
   <button class="slipbar" id="slipbar" type="button"></button>
  </section>
 
@@ -241,12 +250,12 @@ function status(b){const sels=Array.isArray(b.sels)?b.sels:[];const rs=sels.map(
  if(sels.some((s,i)=>rs[i]&&rs[i]!==s.side))return'lost';return rs.length&&rs.every(Boolean)?'won':'pending'}
 function allBets(){const out=[];for(const d of Object.values(S.bets)){if(!d||d.round!==S.round||!Array.isArray(d.list))continue;for(const b of d.list)out.push({...b,by:d.player})}return out.sort((a,b)=>(a.t||0)-(b.t||0))}
 function balance(p){let v=START;for(const b of allBets()){if(b.by!==p)continue;v-=+b.stake||0;if(status(b)==='won')v+=Math.round((+b.stake||0)*(+b.o||0))}return v}
-function claims(){const c={};for(const[k,d]of Object.entries(S.bets))if(d&&d.player&&k!==meKey())c[d.player]=k;return c}
+function claims(){const c={};for(const[k,d]of Object.entries(S.bets))if(d&&d.player&&k!==meKey()&&d.claimed!==false)c[d.player]=k;return c}
 
 function setSync(t,bad){const e=$('sync');e.textContent=t;e.style.color=bad?'var(--down)':''}
 
 function saveMine(list,player){const pl=myList().length,pp=myPlayer();const d={player,round:S.round,list};S.bets[meKey()]=d;
- if(API){send(list.length>pl&&pp===player?{op:'bet',bet:list[list.length-1]}:{op:'claim',player});return}
+ if(API){if(list.length>pl&&pp===player)send({op:'bet',bet:list[list.length-1]});return}
  if(mode==='local')persist();else queue(()=>db.doc('bets/'+me).set(d))}
 function saveRes(m,f,v){S.res[m]=S.res[m]||{};S.res[m][f]=v;
  if(API){send({op:'res',m,f,v});return}
@@ -257,7 +266,7 @@ let cfgT;function saveCfg(now){if(mode==='local'){persist();return}
 function renderHead(){
  const p=myPlayer(),c=claims();
  $('wholab').textContent=mode==='local'?'Apuesta':'Soy';
- const opts=S.friends.filter(f=>mode==='local'||!c[f.id]||f.id===p);
+ const opts=S.friends.filter(f=>mode==='local'||API||!c[f.id]||f.id===p);
  $('bettor').innerHTML=(p?'':'<option value="">¿Quién eres?</option>')+opts.map(f=>`<option value="${esc(f.id)}"${f.id===p?' selected':''}>${esc(f.name)}</option>`).join('');
  $('bal').textContent=p?fmt(balance(p))+' créditos':'—';
  const np=allBets().filter(b=>b.by===p&&status(b)==='pending').length;$('npend').hidden=!np;$('npend').textContent=np;
@@ -331,6 +340,7 @@ $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.data
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));renderCol();closeSlip()};
 $('bettor').onchange=e=>{const v=e.target.value;if(!v)return;
  if(mode==='local'){sel=v;persist();all();return}
+ if(API){if(v!==myPlayer())login(v);return}
  if(myList().length&&v!==myPlayer()){setSync('Ya tienes apuestas esta noche: no puedes cambiar de persona.',true);renderHead();return}
  if(claims()[v]){setSync('Esa persona ya la ha elegido otra cuenta.',true);renderHead();return}
  saveMine(myList(),v);all()};
@@ -382,11 +392,22 @@ function cleanFriends(a){return a.filter(f=>f&&typeof f.id==='string').map(f=>({
 function cleanMod(o){const r={};if(o&&typeof o==='object')for(const m of MK)if(o[m.id]!=null)r[m.id]=num(o[m.id],.1,5,1);return r}
 
 let busy=0;
+let dlgP=null;
+function login(pid){dlgP=pid;$('dlgt').textContent='Entrar como '+(F(pid)?.name||'?');$('dlgc').value='';$('dlgm').textContent='';$('dlgok').disabled=false;
+ const d=$('dlg');if(d.showModal)d.showModal();else d.setAttribute('open','');setTimeout(()=>$('dlgc').focus(),50)}
+function closeLogin(){const d=$('dlg');if(d.open)d.close?d.close():d.removeAttribute('open');dlgP=null;renderHead()}
+$('dlgx').onclick=closeLogin;
+$('dlg').addEventListener('cancel',()=>{dlgP=null;setTimeout(renderHead)});
+$('dlgf').onsubmit=async e=>{e.preventDefault();const code=$('dlgc').value.trim();if(!dlgP)return;
+ if(!code){$('dlgm').textContent='Escribe tu código.';return}
+ $('dlgok').disabled=true;busy++;
+ try{const v=await api({op:'claim',player:dlgP,code});slip=[];closeLogin();applyView(v);setSync('Dentro como '+(F(myPlayer())?.name||'?')+'.')}
+ catch(err){$('dlgm').textContent=err.message;$('dlgok').disabled=false}finally{busy--}};
 async function api(body){const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',headers:{'x-dev':DEV,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'No se ha podido conectar.');return j}
 function applyView(v){if(!v||!Array.isArray(v.friends))return;if(typeof v.ev==='string')S.ev=v.ev.slice(0,40);S.round=num(v.round,1,1e6,1);S.friends=cleanFriends(v.friends);
  S.res={};for(const m of MK){const o=(v.res||{})[m.id];if(o&&typeof o==='object')for(const[f,x]of Object.entries(o))if(x==='si'||x==='no')(S.res[m.id]=S.res[m.id]||{})[f]=x}
- S.bets={};(v.bets||[]).forEach((b,i)=>{if(b&&typeof b.player==='string')S.bets['o'+i]={player:b.player,round:num(b.round,0,1e6,0),list:Array.isArray(b.list)?b.list:[]}});
+ S.bets={};(v.bets||[]).forEach((b,i)=>{if(b&&typeof b.player==='string')S.bets['o'+i]={player:b.player,round:num(b.round,0,1e6,0),list:Array.isArray(b.list)?b.list:[],claimed:b.claimed!==false}});
  if(v.me&&typeof v.me.player==='string')S.bets[me]={player:v.me.player,round:num(v.me.round,0,1e6,0),list:Array.isArray(v.me.list)?v.me.list:[]};
  all()}
 function send(body){busy++;all();api(body).then(v=>{applyView(v);setSync('En directo: cada móvil con sus créditos y sus apuestas.')}).catch(e=>{setSync(e.message,true);api().then(applyView).catch(()=>{})}).finally(()=>busy--)}
