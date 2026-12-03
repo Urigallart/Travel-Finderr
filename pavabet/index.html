@@ -39,6 +39,7 @@ nav .n{background:var(--acc);border-radius:9px;padding:0 6px;font-size:13px;marg
 main{max-width:1240px;margin:auto;padding:18px max(3vw,14px) 120px}
 .ev{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .ev input{font:700 clamp(28px,5vw,44px)/1.05 "Barlow Condensed",sans-serif;background:none;border:0;border-bottom:2px dashed var(--line);padding:0;width:min(100%,560px)}
+.sync{font-size:13px;color:var(--mute);flex-basis:100%}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--acc)}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.25}}
@@ -118,7 +119,7 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 <header>
  <div class="top">
   <div class="logo">Pava<b>Bet</b></div>
-  <div class="who"><span style="font-size:13px;opacity:.8">Apuesta</span><select id="bettor" aria-label="Quién apuesta"></select><span class="bal" id="bal"></span></div>
+  <div class="who"><span id="wholab" style="font-size:13px;opacity:.8">Apuesta</span><select id="bettor" aria-label="Quién apuesta"></select><span class="bal" id="bal"></span></div>
  </div>
  <nav id="nav">
   <button data-v="apostar" class="on">Apostar</button>
@@ -129,7 +130,7 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
  </nav>
 </header>
 <main>
- <div class="ev"><input id="evname" aria-label="Nombre de la noche" value="Fiesta del sábado"><span class="live"><i></i>Cuotas en directo</span></div>
+ <div class="ev"><input id="evname" aria-label="Nombre de la noche" value="Fiesta del sábado"><span class="live"><i></i>Cuotas en directo</span><span class="sync" id="sync"></span></div>
 
  <section class="view on" id="v-apostar">
   <div class="grid">
@@ -156,10 +157,10 @@ td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
  <section class="view" id="v-rank"><div class="card box"><h3>Ranking de créditos</h3><div id="ranklist"></div></div></section>
 
  <section class="view" id="v-col"><div class="card box"><h3>La pandilla</h3>
-  <p class="lg" style="margin:10px 16px;font-size:14px">Ajusta el nivel de ligoteo y de aguante de cada uno: las cuotas se recalculan al momento. Las barras las he puesto yo a ojo: si no estáis de acuerdo, se pueden tocar.</p>
+  <p class="lg" style="margin:10px 16px;font-size:14px">Las cuotas salen del ligoteo y el aguante de cada uno. Las notas las he puesto yo a ojo; si alguien cambia una, las cuotas cambian para todos.</p>
   <div id="frlist"></div>
   <form class="add" id="addf"><input id="addn" placeholder="Añadir colega" aria-label="Nombre del nuevo colega" maxlength="20"><button class="chip">Añadir</button></form></div>
-  <button class="danger" id="reset">Nueva noche (borrar apuestas y saldos)</button><span class="msg" id="resetmsg" style="margin-left:10px"></span></section>
+  <button class="danger" id="reset">Nueva noche (todos vuelven a 100 créditos)</button><span class="msg" id="resetmsg" style="margin-left:10px"></span></section>
 
  <p class="note">Juego entre colegas con créditos de mentira: no hay dinero real. Cada uno empieza con 100 créditos. Bebed con cabeza y cruzad el puente por el paso de cebra.</p>
 </main>
@@ -179,136 +180,175 @@ const MK=[
  {id:'cierra',n:'Cierra la discoteca',d:'Está dentro cuando encienden las luces.',b:.25,l:.3,a:.9},
  {id:'bus',n:'Se duerme en el bus o el taxi',d:'Se pasa de parada o el taxista le despierta.',b:.12,l:0,a:-.5},
 ];
-const K='pavabet.v2',START=100;
+const START=100,K='pavabet.v3';
+const DEF=[['Fran',7,6],['Aleix',6,8],['Janse',8,4],['Uri',5,7],['Isan',4,5],['Pablo',7,3],['Guillem R',3,9]];
 const uid=()=>Math.random().toString(36).slice(2,9);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967295};
-const fmt=n=>n.toLocaleString('es-ES',{maximumFractionDigits:0});
-const f2=n=>n.toFixed(2);
-function fresh(){const fr=['Fran','Aleix','Janse','Uri','Isan','Pablo','Guillem R'].map((n,i)=>({id:uid(),name:n,lig:[7,6,8,5,4,7,3][i],agu:[6,8,4,7,5,3,9][i]}));
- return{ev:'Fiesta del sábado',friends:fr,bettor:fr[0].id,bal:Object.fromEntries(fr.map(f=>[f.id,START])),bets:[],res:{},drift:{}}}
-let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
-if(!S||!S.friends)S=fresh();
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
-let cur='lia',slip=[],prev={},view='apostar',stake=5;
+const fmt=n=>(+n||0).toLocaleString('es-ES',{maximumFractionDigits:0});
+const f2=n=>(+n||0).toFixed(2);
+const num=(v,lo,hi,d)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
 const $=id=>document.getElementById(id);
-const F=id=>S.friends.find(f=>f.id===id);
 const M=id=>MK.find(m=>m.id===id);
 
-function prob(m,f){
- const j=.75+hash(f.name.toLowerCase()+m.id)*.5;
- const d=S.drift[m.id+f.id]||1;
- const p=m.b*Math.exp(m.l*(f.lig-5)/5+m.a*(f.agu-5)/5)*j*d;
- return Math.min(.94,Math.max(.015,p))}
+let S={ev:'Fiesta del sábado',round:1,friends:DEF.map(([n,l,a],i)=>({id:'p'+i,name:n,lig:l,agu:a})),res:{},bets:{}};
+let mode='local',db=null,me='L',owner=true,sel='p0',resDocs=[];
+try{const L=JSON.parse(localStorage.getItem(K));if(L&&L.S&&Array.isArray(L.S.friends)){S=L.S;sel=L.sel||sel}}catch(e){}
+const F=id=>S.friends.find(f=>f.id===id);
+const meKey=()=>mode==='local'?'L_'+sel:me;
+const myDoc=()=>S.bets[meKey()];
+const myPlayer=()=>mode==='local'?sel:(myDoc()?.player||null);
+const myList=()=>{const d=myDoc();return d&&d.round===S.round&&Array.isArray(d.list)?d.list:[]};
+const persist=()=>{if(mode!=='local')return;try{localStorage.setItem(K,JSON.stringify({S,sel}))}catch(e){}};
+let q=Promise.resolve();
+const queue=fn=>{q=q.then(fn).catch(e=>{setSync('No se ha podido guardar: '+(e?.message||'error'),true)})};
+
+let cur='lia',slip=[],prev={},view='apostar',stake=5;
+
+function drift(k){const t=Math.floor(Date.now()/5000),h=hash(k),g=hash(k+'x');
+ return 1+.14*Math.sin(t*(.05+h*.08)+h*6.28)+.06*Math.sin(t*(.21+g*.2)+g*6.28)}
+function prob(m,f){const j=.75+hash(String(f.name).toLowerCase()+m.id)*.5;
+ return Math.min(.94,Math.max(.015,m.b*Math.exp(m.l*(f.lig-5)/5+m.a*(f.agu-5)/5)*j*drift(m.id+f.id)))}
 function odds(m,f){const p=prob(m,f);return{si:Math.max(1.01,Math.round(.92/p*100)/100),no:Math.max(1.01,Math.round(.92/(1-p)*100)/100)}}
 
+const resOf=(m,f)=>(S.res[m]||{})[f];
+function status(b){const sels=Array.isArray(b.sels)?b.sels:[];const rs=sels.map(s=>resOf(s.m,s.f));
+ if(sels.some((s,i)=>rs[i]&&rs[i]!==s.side))return'lost';return rs.length&&rs.every(Boolean)?'won':'pending'}
+function allBets(){const out=[];for(const d of Object.values(S.bets)){if(!d||d.round!==S.round||!Array.isArray(d.list))continue;for(const b of d.list)out.push({...b,by:d.player})}return out.sort((a,b)=>(a.t||0)-(b.t||0))}
+function balance(p){let v=START;for(const b of allBets()){if(b.by!==p)continue;v-=+b.stake||0;if(status(b)==='won')v+=Math.round((+b.stake||0)*(+b.o||0))}return v}
+function claims(){const c={};for(const[k,d]of Object.entries(S.bets))if(d&&d.player&&k!==meKey())c[d.player]=k;return c}
+
+function setSync(t,bad){const e=$('sync');e.textContent=t;e.style.color=bad?'var(--down)':''}
+
+function saveMine(list,player){const d={player,round:S.round,list};S.bets[meKey()]=d;
+ if(mode==='local')persist();else queue(()=>db.doc('bets/'+me).set(d))}
+function saveRes(m,f,v){S.res[m]=S.res[m]||{};S.res[m][f]=v;
+ if(mode==='local')persist();else queue(()=>db.doc('res/'+S.round+'_'+m+'_'+f).set({round:S.round,m,f,v}))}
+let cfgT;function saveCfg(now){if(mode==='local'){persist();return}
+ clearTimeout(cfgT);const go=()=>queue(()=>db.doc('cfg/main').set({ev:S.ev,round:S.round,friends:S.friends}));if(now)go();else cfgT=setTimeout(go,700)}
+
 function renderHead(){
- $('bettor').innerHTML=S.friends.map(f=>`<option value="${f.id}"${f.id===S.bettor?' selected':''}>${esc(f.name)}</option>`).join('');
- $('bal').textContent=fmt(S.bal[S.bettor]??0)+' créditos';
- const np=S.bets.filter(b=>b.st==='pending').length;$('npend').hidden=!np;$('npend').textContent=np;
- $('evname').value=S.ev}
+ const p=myPlayer(),c=claims();
+ $('wholab').textContent=mode==='local'?'Apuesta':'Soy';
+ const opts=S.friends.filter(f=>mode==='local'||!c[f.id]||f.id===p);
+ $('bettor').innerHTML=(p?'':'<option value="">¿Quién eres?</option>')+opts.map(f=>`<option value="${esc(f.id)}"${f.id===p?' selected':''}>${esc(f.name)}</option>`).join('');
+ $('bal').textContent=p?fmt(balance(p))+' créditos':'—';
+ const np=allBets().filter(b=>b.by===p&&status(b)==='pending').length;$('npend').hidden=!np;$('npend').textContent=np;
+ if(document.activeElement!==$('evname'))$('evname').value=S.ev}
 
 function renderTabs(){
  $('tabs').innerHTML=MK.map(m=>`<button role="tab" data-m="${m.id}" class="${m.id===cur?'on':''}" aria-selected="${m.id===cur}">${esc(m.n)}</button>`).join('');
  const m=M(cur);$('mtitle').textContent=m.n;$('mdesc').textContent=m.d}
 
-function renderOdds(){
- const m=M(cur);
- $('odds').innerHTML=S.friends.map(f=>{
-  const o=odds(m,f),r=(S.res[m.id]||{})[f.id];
+function renderOdds(){const m=M(cur);
+ $('odds').innerHTML=S.friends.map(f=>{const o=odds(m,f),r=resOf(m.id,f.id);
   const cell=side=>{const k=m.id+f.id+side,v=o[side],p=prev[k];prev[k]=v;
    const cl=[slip.some(s=>s.m===m.id&&s.f===f.id&&s.side===side)?'sel':'',p&&v>p?'up':p&&v<p?'down':''].join(' ');
    return r?`<td><button class="odd" disabled>${r===side?'Ganó':'—'}</button></td>`
-    :`<td><button class="odd ${cl}" data-f="${f.id}" data-s="${side}" aria-label="${esc(f.name)} ${side} a ${f2(v)}">${f2(v)}</button></td>`};
-  const p=Math.round(prob(m,f)*100);
-  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':p+'% de probabilidad'}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
-  ||`<tr><td colspan="3" class="empty">Añade colegas en la pestaña Colegas.</td></tr>`}
+    :`<td><button class="odd ${cl}" data-f="${esc(f.id)}" data-s="${side}" aria-label="${esc(f.name)} ${side} a ${f2(v)}">${f2(v)}</button></td>`};
+  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':Math.round(prob(m,f)*100)+'% de probabilidad'}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
+  ||'<tr><td colspan="3" class="empty">Añade colegas en la pestaña Colegas.</td></tr>'}
 
-function slipOdds(){return slip.reduce((a,s)=>a*s.o,1)}
+const slipOdds=()=>slip.reduce((a,s)=>a*s.o,1);
 function renderSlip(){
  $('slipn').textContent=slip.length?(slip.length>1?`Combinada · ${slip.length}`:'Simple'):'';
  $('sels').innerHTML=slip.length?slip.map((s,i)=>`<div class="sl"><div><strong>${esc(F(s.f)?.name||'?')}</strong> · ${s.side==='si'?'Sí':'No'}<div class="lg" style="font-size:13px">${esc(M(s.m).n)}</div></div><b>${f2(s.o)}</b><button class="x" data-rm="${i}" aria-label="Quitar">×</button></div>`).join('')
   :'<div class="empty">Toca una cuota para añadirla al boleto. Con varias se hace una combinada.</div>';
  if(!slip.length){$('slipfoot').innerHTML='';return}
- const o=slipOdds(),bal=S.bal[S.bettor]??0;
+ const p=myPlayer();if(!p){$('slipfoot').innerHTML='<div class="msg">Elige arriba quién eres para poder apostar.</div>';return}
+ const o=slipOdds(),bal=balance(p);
  $('slipfoot').innerHTML=`<div class="row"><span>Cuota total</span><strong>${f2(o)}</strong></div>
   <div class="stake"><input id="stake" type="number" min="1" inputmode="numeric" value="${stake}" aria-label="Importe"><button class="chip" data-add="5">+5</button><button class="chip" data-add="10">+10</button><button class="chip" data-add="all">Todo</button></div>
   <div class="row"><span>Ganancia posible</span><strong id="win">${fmt(stake*o)} créditos</strong></div>
   <button class="go" id="place"${stake>0&&stake<=bal?'':' disabled'}>Apostar ${fmt(stake)} créditos</button>
   <div class="msg" id="smsg">${stake>bal?'No te llega el saldo.':''}</div>`}
 
-function betHTML(b){
- const sel=b.sels.map(s=>{const r=(S.res[s.m]||{})[s.f];const ic=!r?'':r===s.side?' ✓':' ✗';
-  return `${esc(F(s.f)?.name||'?')} · ${esc(M(s.m).n)}: ${s.side==='si'?'Sí':'No'} (${f2(s.o)})${ic}`}).join('<br>');
- const lab={pending:'Pendiente',won:'Ganada',lost:'Perdida'}[b.st];
- return `<div class="bet"><div class="hd"><strong>${esc(F(b.by)?.name||'?')} · ${fmt(b.stake)} créditos a ${f2(b.o)}</strong><span class="tag ${b.st}">${lab}${b.st==='won'?' +'+fmt(b.stake*b.o):''}</span></div><div class="lg">${sel}</div></div>`}
-function renderBets(){
- $('misw').textContent=F(S.bettor)?.name||'';
- const mine=S.bets.filter(b=>b.by===S.bettor).slice().reverse();
- $('mylist').innerHTML=mine.map(betHTML).join('')||'<div class="empty">Todavía no has apostado nada.</div>';
- $('alllist').innerHTML=S.bets.slice().reverse().map(betHTML).join('')||'<div class="empty">Nadie ha apostado todavía.</div>'}
+function betHTML(b){const st=status(b);
+ const sel=(b.sels||[]).map(s=>{const r=resOf(s.m,s.f),ic=!r?'':r===s.side?' ✓':' ✗';
+  return `${esc(F(s.f)?.name||'?')} · ${esc(M(s.m)?.n||'?')}: ${s.side==='si'?'Sí':'No'} (${f2(s.o)})${ic}`}).join('<br>');
+ const lab={pending:'Pendiente',won:'Ganada',lost:'Perdida'}[st];
+ return `<div class="bet"><div class="hd"><strong>${esc(F(b.by)?.name||'?')} · ${fmt(b.stake)} créditos a ${f2(b.o)}</strong><span class="tag ${st}">${lab}${st==='won'?' +'+fmt(Math.round(b.stake*b.o)):''}</span></div><div class="lg">${sel}</div></div>`}
+function renderBets(){const p=myPlayer(),a=allBets().reverse();
+ $('misw').textContent=F(p)?.name||'ti';
+ $('mylist').innerHTML=a.filter(b=>b.by===p).map(betHTML).join('')||'<div class="empty">Todavía no has apostado nada.</div>';
+ $('alllist').innerHTML=a.map(betHTML).join('')||'<div class="empty">Nadie ha apostado todavía.</div>'}
 
 function renderRes(){
- $('reslist').innerHTML=MK.map(m=>`<div class="mres">${esc(m.n)}</div><table class="res"><tbody>${S.friends.map(f=>{const r=(S.res[m.id]||{})[f.id]||'na';
-  return `<tr><td class="nm">${esc(f.name)}</td><td><div class="tri" data-m="${m.id}" data-f="${f.id}">${[['si','Sí'],['no','No'],['na','—']].map(([k,t])=>`<button class="${k}${r===k?' on':''}" data-r="${k}">${t}</button>`).join('')}</div></td></tr>`}).join('')}</tbody></table>`).join('')}
+ $('reslist').innerHTML=MK.map(m=>`<div class="mres">${esc(m.n)}</div><table class="res"><tbody>${S.friends.map(f=>{const r=resOf(m.id,f.id)||'na';
+  return `<tr><td class="nm">${esc(f.name)}</td><td><div class="tri" data-m="${m.id}" data-f="${esc(f.id)}">${[['si','Sí'],['no','No'],['na','—']].map(([k,t])=>`<button class="${k}${r===k?' on':''}" data-r="${k}">${t}</button>`).join('')}</div></td></tr>`}).join('')}</tbody></table>`).join('')}
 
-function renderRank(){
- const l=S.friends.map(f=>({f,b:S.bal[f.id]??0})).sort((a,b)=>b.b-a.b),mx=Math.max(1,...l.map(x=>x.b));
- $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${x.b/mx*100}%"></i></div></div>`).join('')}
+function renderRank(){const c=claims();
+ const l=S.friends.map(f=>({f,b:balance(f.id)})).sort((a,b)=>b.b-a.b),mx=Math.max(1,...l.map(x=>x.b));
+ $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}${mode==='shared'&&!c[x.f.id]&&x.f.id!==myPlayer()?' <small class="lg" style="font-weight:400">(aún no ha entrado)</small>':''}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${Math.max(0,x.b)/mx*100}%"></i></div></div>`).join('')}
 
 function renderCol(){
- $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${f.id}"><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre"><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${f.id}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('')}
+ $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${esc(f.id)}"><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre"><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${esc(f.id)}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('');
+ $('reset').hidden=mode==='shared'&&!owner}
 
 function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();renderRes();renderRank();if(view!=='col')renderCol()}
-
-function settle(){
- for(const b of S.bets){if(b.st!=='pending')continue;
-  const rs=b.sels.map(s=>(S.res[s.m]||{})[s.f]);
-  if(b.sels.some((s,i)=>rs[i]&&rs[i]!==s.side))b.st='lost';
-  else if(rs.every(Boolean)){b.st='won';S.bal[b.by]=(S.bal[b.by]||0)+Math.round(b.stake*b.o)}}}
 
 $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));renderCol()};
-$('bettor').onchange=e=>{S.bettor=e.target.value;save();renderHead();renderSlip();renderBets()};
-$('evname').onchange=e=>{S.ev=e.target.value;save()};
+$('bettor').onchange=e=>{const v=e.target.value;if(!v)return;
+ if(mode==='local'){sel=v;persist();all();return}
+ if(myList().length&&v!==myPlayer()){setSync('Ya tienes apuestas esta noche: no puedes cambiar de persona.',true);renderHead();return}
+ if(claims()[v]){setSync('Esa persona ya la ha elegido otra cuenta.',true);renderHead();return}
+ saveMine(myList(),v);all()};
+$('evname').onchange=e=>{S.ev=e.target.value.slice(0,40);saveCfg()};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;cur=b.dataset.m;renderTabs();renderOdds()};
 $('odds').onclick=e=>{const b=e.target.closest('.odd[data-f]');if(!b)return;
  const f=b.dataset.f,side=b.dataset.s,o=odds(M(cur),F(f))[side];
  const i=slip.findIndex(s=>s.m===cur&&s.f===f);
  if(i>=0&&slip[i].side===side)slip.splice(i,1);else if(i>=0)slip[i]={m:cur,f,side,o};else slip.push({m:cur,f,side,o});
  renderOdds();renderSlip()};
-$('slip').addEventListener('click',e=>{const t=e.target;
+$('slip').addEventListener('click',e=>{const t=e.target,p=myPlayer();
  if(t.dataset.rm!=null){slip.splice(+t.dataset.rm,1);renderOdds();renderSlip()}
- else if(t.dataset.add){stake=t.dataset.add==='all'?(S.bal[S.bettor]||0):stake+ +t.dataset.add;renderSlip()}
- else if(t.id==='place'){const bal=S.bal[S.bettor]||0;if(stake<=0||stake>bal)return;
-  S.bal[S.bettor]=bal-stake;S.bets.push({id:uid(),by:S.bettor,sels:slip.map(s=>({...s})),stake,o:Math.round(slipOdds()*100)/100,st:'pending',t:Date.now()});
-  slip=[];save();all();$('sels').innerHTML='<div class="empty" style="color:var(--up);font-weight:600">¡Apuesta hecha! Mírala en Mis apuestas.</div>'}});
+ else if(t.dataset.add){stake=t.dataset.add==='all'?Math.max(0,balance(p)):stake+ +t.dataset.add;renderSlip()}
+ else if(t.id==='place'){if(!p)return;const bal=balance(p);if(stake<=0||stake>bal)return;
+  saveMine([...myList(),{id:uid(),sels:slip.map(s=>({...s})),stake,o:Math.round(slipOdds()*100)/100,t:Date.now()}],p);
+  slip=[];all();$('sels').innerHTML='<div class="empty" style="color:var(--up);font-weight:600">¡Apuesta hecha! Mírala en Mis apuestas.</div>'}});
 $('slip').addEventListener('input',e=>{if(e.target.id!=='stake')return;stake=Math.max(0,Math.floor(+e.target.value||0));
- const bal=S.bal[S.bettor]||0;$('win').textContent=fmt(stake*slipOdds())+' créditos';const p=$('place');p.disabled=!(stake>0&&stake<=bal);p.textContent='Apostar '+fmt(stake)+' créditos';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
+ const bal=balance(myPlayer());$('win').textContent=fmt(stake*slipOdds())+' créditos';const pl=$('place');pl.disabled=!(stake>0&&stake<=bal);pl.textContent='Apostar '+fmt(stake)+' créditos';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
 $('reslist').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const t=b.parentElement,m=t.dataset.m,f=t.dataset.f;
- S.res[m]=S.res[m]||{};const was=S.res[m][f];
  /* un resultado marcado ya se ha pagado: es definitivo */
- if(!was&&b.dataset.r!=='na'){S.res[m][f]=b.dataset.r;slip=slip.filter(s=>!(s.m===m&&s.f===f));settle();save();all()}};
-$('frlist').addEventListener('input',e=>{const r=e.target.closest('.fr');if(!r)return;const f=F(r.dataset.f),k=e.target.dataset.k;
- if(k==='name'){f.name=e.target.value.trim()||'Sin nombre'}else{f[k]=+e.target.value;e.target.parentElement.firstChild.textContent=(k==='lig'?'Ligoteo ':'Aguante ')+f[k]+'/10'}
- slip.forEach(s=>{if(s.f===f.id)s.o=odds(M(s.m),f)[s.side]});save();renderHead();renderOdds();renderSlip();renderRank()});
+ if(resOf(m,f)||b.dataset.r==='na')return;saveRes(m,f,b.dataset.r);slip=slip.filter(s=>!(s.m===m&&s.f===f));all()};
+$('frlist').addEventListener('input',e=>{const r=e.target.closest('.fr');if(!r)return;const f=F(r.dataset.f),k=e.target.dataset.k;if(!f)return;
+ if(k==='name')f.name=e.target.value.trim().slice(0,20)||'Sin nombre';else{f[k]=+e.target.value;e.target.parentElement.firstChild.textContent=(k==='lig'?'Ligoteo ':'Aguante ')+f[k]+'/10'}
+ slip.forEach(s=>{if(s.f===f.id)s.o=odds(M(s.m),f)[s.side]});saveCfg();renderHead();renderOdds();renderSlip();renderRank()});
 $('frlist').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;
- if(S.bets.some(b=>b.by===id||b.sels.some(s=>s.f===id))){$('resetmsg').textContent='No se puede quitar: tiene apuestas en juego.';return}
- if(S.friends.length<=1)return;S.friends=S.friends.filter(f=>f.id!==id);delete S.bal[id];if(S.bettor===id)S.bettor=S.friends[0].id;slip=slip.filter(s=>s.f!==id);save();all();renderCol()});
-$('addf').onsubmit=e=>{e.preventDefault();const n=$('addn').value.trim();if(!n)return;const f={id:uid(),name:n.slice(0,20),lig:5,agu:5};
- S.friends.push(f);S.bal[f.id]=START;$('addn').value='';save();all();renderCol()};
+ if(allBets().some(b=>b.by===id||(b.sels||[]).some(s=>s.f===id))||(mode==='shared'&&(claims()[id]||myPlayer()===id))){$('resetmsg').textContent='No se puede quitar: ya está jugando o tiene apuestas.';return}
+ if(S.friends.length<=1)return;S.friends=S.friends.filter(f=>f.id!==id);if(sel===id)sel=S.friends[0].id;slip=slip.filter(s=>s.f!==id);saveCfg(true);all();renderCol()});
+$('addf').onsubmit=e=>{e.preventDefault();const n=$('addn').value.trim();if(!n)return;
+ S.friends.push({id:'p'+uid(),name:n.slice(0,20),lig:5,agu:5});$('addn').value='';saveCfg(true);all();renderCol()};
 let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('resetmsg').textContent='Pulsa otra vez para confirmar.';setTimeout(()=>{armed=0;$('resetmsg').textContent=''},4000);return}
- armed=0;S.bets=[];S.res={};S.drift={};S.friends.forEach(f=>S.bal[f.id]=START);slip=[];prev={};save();all();$('resetmsg').textContent='Noche nueva: todos a '+START+' créditos.'};
+ armed=0;S.round++;S.res={};if(mode==='local')S.bets={};slip=[];prev={};saveCfg(true);all();$('resetmsg').textContent='Noche nueva: todos a '+START+' créditos.'};
 
-setInterval(()=>{if(document.hidden)return;
- for(let i=0;i<3;i++){const m=MK[Math.floor(Math.random()*MK.length)],f=S.friends[Math.floor(Math.random()*S.friends.length)];if(!f)continue;
-  const k=m.id+f.id;S.drift[k]=Math.min(1.35,Math.max(.7,(S.drift[k]||1)*(1+(Math.random()-.5)*.16)))}
- save();renderOdds();
- let ch=false;slip.forEach(s=>{const n=odds(M(s.m),F(s.f))[s.side];if(n!==s.o){s.o=n;ch=true}});
+setInterval(()=>{if(document.hidden)return;renderOdds();
+ let ch=false;slip.forEach(s=>{const f=F(s.f);if(!f)return;const n=odds(M(s.m),f)[s.side];if(n!==s.o){s.o=n;ch=true}});
  if(ch&&!document.activeElement?.closest('#slip'))renderSlip()},5000);
 
-all();
+function rebuildRes(){if(mode!=='shared')return;S.res={};
+ for(const r of resDocs){if(!r||r.round!==S.round||!M(r.m)||(r.v!=='si'&&r.v!=='no'))continue;(S.res[r.m]=S.res[r.m]||{})[r.f]=r.v}}
+function cleanFriends(a){return a.filter(f=>f&&typeof f.id==='string').map(f=>({id:f.id,name:String(f.name||'?').slice(0,20),lig:num(f.lig,0,10,5),agu:num(f.agu,0,10,5)}))}
+
+all();setSync('Modo local: todo se guarda en este móvil.');
+(async()=>{try{
+ if(!window.claude?.use)return;
+ const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+ if(!d||!u)return;const id=await u.id();if(!id)return;
+ const cw=await u.can('data.write');if(cw===false){setSync('Solo puedes mirar: pide que te inviten con permiso para editar.',true)}
+ db=d;me=id;mode='shared';owner=(await u.isOwner())??false;
+ S={ev:S.ev,round:1,friends:DEF.map(([n,l,a],i)=>({id:'p'+i,name:n,lig:l,agu:a})),res:{},bets:{}};slip=[];
+ setSync('Conectando con la partida…');let got=0;
+ const tm=setTimeout(()=>{if(got<3)setSync('No se llega a la partida compartida todavía; puede que lo que ves no esté al día.',true)},10000);
+ const ok=s=>{if(!s.metadata.fromCache&&++got>=3){clearTimeout(tm);if(cw!==false)setSync('Partida compartida: cada uno con su cuenta, sus créditos y sus apuestas.')}};
+ const err=e=>{clearTimeout(tm);setSync('Se ha cortado la conexión con la partida ('+(e?.code||'error')+').',true)};
+ db.doc('cfg/main').onSnapshot(s=>{if(s.exists){const c=s.data();if(typeof c.ev==='string')S.ev=c.ev.slice(0,40);S.round=num(c.round,1,1e6,1);if(Array.isArray(c.friends)&&c.friends.length)S.friends=cleanFriends(c.friends)}
+  rebuildRes();ok(s);all()},err);
+ db.collection('res').onSnapshot(s=>{resDocs=s.docs.map(x=>x.data());rebuildRes();ok(s);all()},err);
+ db.collection('bets').onSnapshot(s=>{const b={};s.docs.forEach(x=>{const v=x.data();if(v&&typeof v.player==='string')b[x.id]={player:v.player,round:num(v.round,0,1e6,0),list:Array.isArray(v.list)?v.list:[]}});S.bets=b;ok(s);all()},err);
+}catch(e){}})();
 }
 </script>
 </body>
