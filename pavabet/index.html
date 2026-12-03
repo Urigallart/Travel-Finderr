@@ -262,7 +262,7 @@ function renderOdds(){const m=M(cur);
    const cl=[slip.some(s=>s.m===m.id&&s.f===f.id&&s.side===side)?'sel':'',p&&v>p?'up':p&&v<p?'down':''].join(' ');
    return r?`<td><button class="odd" disabled>${r===side?'Ganó':'—'}</button></td>`
     :`<td><button class="odd ${cl}" data-f="${esc(f.id)}" data-s="${side}" aria-label="${esc(f.name)} ${side} a ${f2(v)}">${f2(v)}</button></td>`};
-  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':Math.round(prob(m,f)*100)+'% de probabilidad'}${f.bio?' · '+esc(f.bio):''}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
+  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':Math.round(prob(m,f)*100)+'% de probabilidad'}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
   ||'<tr><td colspan="3" class="empty">Añade colegas en la pestaña Colegas.</td></tr>'}
 
 const slipOdds=()=>slip.reduce((a,s)=>a*s.o,1);
@@ -310,7 +310,7 @@ function renderRank(){const c=claims();
  $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk" data-g="${esc(x.f.id)}" role="button" tabindex="0" title="Ver sus apuestas"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}${mode==='shared'&&!c[x.f.id]&&x.f.id!==myPlayer()?' <small class="lg" style="font-weight:400">(aún no ha entrado)</small>':''}</span><b>${fmt(x.b)} créditos</b><div class="bar"><i style="width:${Math.max(0,x.b)/mx*100}%"></i></div></div>`).join('')}
 
 function renderCol(){
- $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${esc(f.id)}"><div><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre" style="width:100%">${f.bio?`<small class="lg" style="display:block;font-size:13px;margin-top:4px">${esc(f.bio)}</small>`:''}</div><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${esc(f.id)}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('');
+ $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${esc(f.id)}"><div><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre" style="width:100%"></div><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${esc(f.id)}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('');
  $('reset').hidden=mode==='shared'&&!owner}
 
 function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();renderGroup();renderRes();renderRank();if(view!=='col')renderCol()}
