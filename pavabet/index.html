@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PavaBet · Cuotas de la noche</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: casa de apuestas de colegas, descarada, rápida, de madrugada.
+   IDEA: el boleto de apuestas y el panel de cuotas en directo de una app deportiva.
+   PICTURE: la tabla de cuotas que parpadea en vivo es la imagen; el boleto la acompaña.
+   COLOUR and TYPE: tinta de noche + vino oscuro + coral de neón; Barlow Condensed para cuotas, Inter para texto.
+   LAYOUT: barra superior con saldo, pestañas de mercado, tabla a la izquierda, boleto fijo a la derecha; en móvil el boleto baja abajo. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f3f5,#121015);--panel:light-dark(#ffffff,#1c1720);--panel2:light-dark(#efe8ec,#251d2a);
+--ink:light-dark(#1a1218,#f3eef2);--mute:light-dark(#6c5f67,#a99ba5);--line:light-dark(#e2d8de,#2f2634);
+--wine:#3a1228;--wine2:#561a3a;--acc:#ff5a6e;--acc-ink:#fff;--up:light-dark(#0f8a4b,#3ddc84);--down:light-dark(#c42a3a,#ff6b7a);
+--odd:light-dark(#f4edf1,#2a2130);--odd-h:light-dark(#ffe3e7,#3a2a40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+header{background:var(--wine);color:#fff;position:sticky;top:0;z-index:20}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px max(3vw,14px);max-width:1240px;margin:auto}
+.logo{font:800 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo b{background:var(--acc);color:#fff;border-radius:6px;padding:2px 7px}
+.who{display:flex;align-items:center;gap:8px;background:var(--wine2);border-radius:10px;padding:4px 6px 4px 12px}
+.who select{background:transparent;border:0;color:#fff;font-weight:600;min-height:40px;font-size:16px}
+.who select option{color:#000}
+.bal{font:700 22px/1 "Barlow Condensed",sans-serif;background:#00000040;border-radius:8px;padding:8px 10px;white-space:nowrap}
+nav{display:flex;gap:4px;overflow-x:auto;padding:0 max(3vw,14px);max-width:1240px;margin:auto}
+nav button{flex:none;background:none;border:0;color:#ffffffb0;padding:12px 14px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap;min-height:44px}
+nav button.on{color:#fff;border-color:var(--acc)}
+nav .n{background:var(--acc);border-radius:9px;padding:0 6px;font-size:13px;margin-left:4px}
+main{max-width:1240px;margin:auto;padding:18px max(3vw,14px) 120px}
+.ev{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ev input{font:700 clamp(28px,5vw,44px)/1.05 "Barlow Condensed",sans-serif;background:none;border:0;border-bottom:2px dashed var(--line);padding:0;width:min(100%,560px)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--acc)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px;background:var(--panel2);scroll-snap-type:x proximity}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;min-height:40px;scroll-snap-align:start}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.mh{padding:14px 16px 6px}
+.mh h2{margin:0;font:700 28px/1.05 "Barlow Condensed",sans-serif}
+.mh p{margin:4px 0 0;color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mute);font-weight:500;text-align:left;padding:8px 16px}
+th.c{text-align:center;width:110px}
+td{padding:8px 16px;border-top:1px solid var(--line)}
+td.nm{font-weight:600}
+td.nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.odd{width:100%;min-height:48px;border:1px solid transparent;background:var(--odd);border-radius:8px;font:700 21px/1 "Barlow Condensed",sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;transition:background .15s}
+.odd:hover{background:var(--odd-h)}
+.odd.sel{background:var(--acc);color:#fff}
+.odd.up::after{content:"▲";font-size:11px;color:var(--up)}.odd.down::after{content:"▼";font-size:11px;color:var(--down)}
+.odd.sel.up::after,.odd.sel.down::after{color:#fff}
+.odd:disabled{opacity:.45;cursor:default;font-size:15px}
+.slip{position:sticky;top:120px}
+.slip h3,.box h3{margin:0;padding:12px 16px;font:700 22px/1 "Barlow Condensed",sans-serif;background:var(--panel2);display:flex;justify-content:space-between;align-items:center}
+.sl{padding:10px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:14px}
+.sl b{font-family:"Barlow Condensed",sans-serif;font-size:20px}
+.x{border:0;background:none;color:var(--mute);font-size:20px;width:36px;height:36px;border-radius:8px}
+.x:hover{background:var(--panel2)}
+.empty{padding:22px 16px;color:var(--mute);font-size:14px;text-align:center}
+.foot:empty{display:none}.foot{padding:12px 16px;border-top:1px solid var(--line);display:grid;gap:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.row strong{font:700 22px/1 "Barlow Condensed",sans-serif}
+.stake{display:flex;gap:6px}
+.stake input{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;font-size:16px}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:0 10px;min-height:44px;font-weight:600;font-size:14px}
+.go{min-height:50px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:700 22px/1 "Barlow Condensed",sans-serif}
+.go:disabled{opacity:.5;cursor:default}
+.msg{font-size:13px;min-height:18px;color:var(--acc)}
+.view{display:none}.view.on{display:block}
+.box{margin-bottom:16px}
+.bet{padding:12px 16px;border-top:1px solid var(--line);display:grid;gap:4px;font-size:14px}
+.bet .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.tag.pending{background:var(--panel2);color:var(--mute)}.tag.won{background:var(--up);color:#fff}.tag.lost{background:var(--down);color:#fff}
+.lg{color:var(--mute)}
+.res td{padding:6px 10px}
+.tri{display:flex;gap:4px;justify-content:flex-end}
+.tri button{min-width:52px;min-height:40px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;font-weight:600;font-size:14px}
+.tri button.on.si{background:var(--up);color:#fff;border-color:var(--up)}
+.tri button.on.no{background:var(--down);color:#fff;border-color:var(--down)}
+.tri button.on.na{background:var(--ink);color:var(--bg)}
+.mres{padding:12px 16px 4px;font:700 20px/1.1 "Barlow Condensed",sans-serif;border-top:1px solid var(--line)}
+.fr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
+.fr input[type=text]{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;font-size:16px;font-weight:600}
+.fr label{font-size:13px;color:var(--mute);display:grid}
+.fr input[type=range]{accent-color:var(--acc);width:100%;min-height:28px}
+.add{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.add input{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;font-size:16px}
+.rk{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
+.rk .bar{grid-column:2/4;height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.rk .bar i{display:block;height:100%;background:var(--acc)}
+.rk b{font:700 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:18px 0 0}
+.danger{border:1px solid var(--down);color:var(--down);background:none;border-radius:8px;min-height:44px;padding:0 14px;font-weight:600}
+.mobslip{display:none}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.slip{position:static}}
+@media(max-width:600px){
+ th,td{padding:8px 10px}th.c{width:84px}.odd{font-size:19px;min-height:46px}
+ .fr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fr input[type=text]{grid-column:1/-1}
+ .logo{font-size:26px}.bal{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.live i{animation:none}.odd{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <div class="logo">Pava<b>Bet</b></div>
+  <div class="who"><span style="font-size:13px;opacity:.8">Apuesta</span><select id="bettor" aria-label="Quién apuesta"></select><span class="bal" id="bal"></span></div>
+ </div>
+ <nav id="nav">
+  <button data-v="apostar" class="on">Apostar</button>
+  <button data-v="mis">Mis apuestas<span class="n" id="npend" hidden></span></button>
+  <button data-v="res">Resultados</button>
+  <button data-v="rank">Ranking</button>
+  <button data-v="col">Colegas</button>
+ </nav>
+</header>
+<main>
+ <div class="ev"><input id="evname" aria-label="Nombre de la noche" value="Fiesta del sábado"><span class="live"><i></i>Cuotas en directo</span></div>
+
+ <section class="view on" id="v-apostar">
+  <div class="grid">
+   <div class="card">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="mh"><h2 id="mtitle"></h2><p id="mdesc"></p></div>
+    <table><thead><tr><th>Colega</th><th class="c">Sí</th><th class="c">No</th></tr></thead><tbody id="odds"></tbody></table>
+   </div>
+   <aside class="card slip" id="slip">
+    <h3>Boleto <span id="slipn" style="font-size:16px;font-weight:600"></span></h3>
+    <div id="sels"></div>
+    <div class="foot" id="slipfoot"></div>
+   </aside>
+  </div>
+ </section>
+
+ <section class="view" id="v-mis"><div class="card box"><h3>Apuestas de <span id="misw"></span></h3><div id="mylist"></div></div>
+  <div class="card box"><h3>Todas las apuestas del grupo</h3><div id="alllist"></div></div></section>
+
+ <section class="view" id="v-res"><div class="card box"><h3>¿Qué ha pasado esta noche?</h3>
+  <p class="lg" style="margin:10px 16px;font-size:14px">Marca lo que ha ocurrido. Las apuestas se pagan solas en cuanto se resuelven todos sus mercados.</p>
+  <div id="reslist"></div></div></section>
+
+ <section class="view" id="v-rank"><div class="card box"><h3>Ranking de PavaCoins</h3><div id="ranklist"></div></div></section>
+
+ <section class="view" id="v-col"><div class="card box"><h3>La pandilla</h3>
+  <p class="lg" style="margin:10px 16px;font-size:14px">Ajusta el nivel de ligoteo y de aguante de cada uno: las cuotas se recalculan al momento. Los nombres de ejemplo se pueden cambiar.</p>
+  <div id="frlist"></div>
+  <form class="add" id="addf"><input id="addn" placeholder="Añadir colega" aria-label="Nombre del nuevo colega" maxlength="20"><button class="chip">Añadir</button></form></div>
+  <button class="danger" id="reset">Nueva noche (borrar apuestas y saldos)</button><span class="msg" id="resetmsg" style="margin-left:10px"></span></section>
+
+ <p class="note">Juego entre colegas con PavaCoins de mentira: no hay dinero real. Cada uno empieza con 1.000. Bebed con cabeza y cruzad el puente por el paso de cebra.</p>
+</main>
+
+<script>
+{
+const MK=[
+ {id:'lia',n:'Se lía con alguien',d:'Beso confirmado por al menos un testigo.',b:.35,l:1,a:.2},
+ {id:'sexo',n:'Moja esta noche',d:'Acaba la noche en buena compañía. Se acepta su palabra (con reservas).',b:.12,l:1.2,a:0},
+ {id:'coma',n:'Coma etílico',d:'Hay que llevarlo a casa a cuestas o acaba en urgencias.',b:.08,l:0,a:-1.3},
+ {id:'puente',n:'Atropello en el puente',d:'Le pasa por encima un coche, una bici o un patinete en el puente.',b:.03,l:0,a:-.9},
+ {id:'vomita',n:'Echa la pota antes de las 3',d:'Vómito oficial antes de las 3:00.',b:.22,l:0,a:-1},
+ {id:'movil',n:'Pierde el móvil o la cartera',d:'Desaparece y no aparece antes del desayuno.',b:.15,l:0,a:-.6},
+ {id:'ex',n:'Escribe a la ex',d:'Mensaje o llamada a la ex después de la 1:00.',b:.14,l:-.4,a:-.7},
+ {id:'echan',n:'Le echan del garito',d:'Un portero le acompaña a la salida.',b:.07,l:.2,a:-.8},
+ {id:'kebab',n:'Kebab de las 5',d:'Kebab, durum o pizza de madrugada antes de dormir.',b:.55,l:0,a:.3},
+ {id:'cierra',n:'Cierra la discoteca',d:'Está dentro cuando encienden las luces.',b:.25,l:.3,a:.9},
+ {id:'bus',n:'Se duerme en el bus o el taxi',d:'Se pasa de parada o el taxista le despierta.',b:.12,l:0,a:-.5},
+];
+const K='pavabet.v1';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967295};
+const fmt=n=>n.toLocaleString('es-ES',{maximumFractionDigits:0});
+const f2=n=>n.toFixed(2);
+function fresh(){const fr=['Uri','Pau','Marc','Jordi','Àlex','Nil'].map((n,i)=>({id:uid(),name:n,lig:[7,5,8,4,6,5][i],agu:[6,4,7,3,5,8][i]}));
+ return{ev:'Fiesta del sábado',friends:fr,bettor:fr[0].id,bal:Object.fromEntries(fr.map(f=>[f.id,1000])),bets:[],res:{},drift:{}}}
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.friends)S=fresh();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let cur='lia',slip=[],prev={},view='apostar',stake=10;
+const $=id=>document.getElementById(id);
+const F=id=>S.friends.find(f=>f.id===id);
+const M=id=>MK.find(m=>m.id===id);
+
+function prob(m,f){
+ const j=.75+hash(f.name.toLowerCase()+m.id)*.5;
+ const d=S.drift[m.id+f.id]||1;
+ const p=m.b*Math.exp(m.l*(f.lig-5)/5+m.a*(f.agu-5)/5)*j*d;
+ return Math.min(.94,Math.max(.015,p))}
+function odds(m,f){const p=prob(m,f);return{si:Math.max(1.01,Math.round(.92/p*100)/100),no:Math.max(1.01,Math.round(.92/(1-p)*100)/100)}}
+
+function renderHead(){
+ $('bettor').innerHTML=S.friends.map(f=>`<option value="${f.id}"${f.id===S.bettor?' selected':''}>${esc(f.name)}</option>`).join('');
+ $('bal').textContent=fmt(S.bal[S.bettor]??0)+' PC';
+ const np=S.bets.filter(b=>b.st==='pending').length;$('npend').hidden=!np;$('npend').textContent=np;
+ $('evname').value=S.ev}
+
+function renderTabs(){
+ $('tabs').innerHTML=MK.map(m=>`<button role="tab" data-m="${m.id}" class="${m.id===cur?'on':''}" aria-selected="${m.id===cur}">${esc(m.n)}</button>`).join('');
+ const m=M(cur);$('mtitle').textContent=m.n;$('mdesc').textContent=m.d}
+
+function renderOdds(){
+ const m=M(cur);
+ $('odds').innerHTML=S.friends.map(f=>{
+  const o=odds(m,f),r=(S.res[m.id]||{})[f.id];
+  const cell=side=>{const k=m.id+f.id+side,v=o[side],p=prev[k];prev[k]=v;
+   const cl=[slip.some(s=>s.m===m.id&&s.f===f.id&&s.side===side)?'sel':'',p&&v>p?'up':p&&v<p?'down':''].join(' ');
+   return r?`<td><button class="odd" disabled>${r===side?'Ganó':'—'}</button></td>`
+    :`<td><button class="odd ${cl}" data-f="${f.id}" data-s="${side}" aria-label="${esc(f.name)} ${side} a ${f2(v)}">${f2(v)}</button></td>`};
+  const p=Math.round(prob(m,f)*100);
+  return `<tr><td class="nm">${esc(f.name)}<small>${r?'Resuelto':p+'% de probabilidad'}</small></td>${cell('si')}${cell('no')}</tr>`}).join('')
+  ||`<tr><td colspan="3" class="empty">Añade colegas en la pestaña Colegas.</td></tr>`}
+
+function slipOdds(){return slip.reduce((a,s)=>a*s.o,1)}
+function renderSlip(){
+ $('slipn').textContent=slip.length?(slip.length>1?`Combinada · ${slip.length}`:'Simple'):'';
+ $('sels').innerHTML=slip.length?slip.map((s,i)=>`<div class="sl"><div><strong>${esc(F(s.f)?.name||'?')}</strong> · ${s.side==='si'?'Sí':'No'}<div class="lg" style="font-size:13px">${esc(M(s.m).n)}</div></div><b>${f2(s.o)}</b><button class="x" data-rm="${i}" aria-label="Quitar">×</button></div>`).join('')
+  :'<div class="empty">Toca una cuota para añadirla al boleto. Con varias se hace una combinada.</div>';
+ if(!slip.length){$('slipfoot').innerHTML='';return}
+ const o=slipOdds(),bal=S.bal[S.bettor]??0;
+ $('slipfoot').innerHTML=`<div class="row"><span>Cuota total</span><strong>${f2(o)}</strong></div>
+  <div class="stake"><input id="stake" type="number" min="1" inputmode="numeric" value="${stake}" aria-label="Importe"><button class="chip" data-add="10">+10</button><button class="chip" data-add="50">+50</button><button class="chip" data-add="all">Todo</button></div>
+  <div class="row"><span>Ganancia posible</span><strong id="win">${fmt(stake*o)} PC</strong></div>
+  <button class="go" id="place"${stake>0&&stake<=bal?'':' disabled'}>Apostar ${fmt(stake)} PC</button>
+  <div class="msg" id="smsg">${stake>bal?'No te llega el saldo.':''}</div>`}
+
+function betHTML(b){
+ const sel=b.sels.map(s=>{const r=(S.res[s.m]||{})[s.f];const ic=!r?'':r===s.side?' ✓':' ✗';
+  return `${esc(F(s.f)?.name||'?')} · ${esc(M(s.m).n)}: ${s.side==='si'?'Sí':'No'} (${f2(s.o)})${ic}`}).join('<br>');
+ const lab={pending:'Pendiente',won:'Ganada',lost:'Perdida'}[b.st];
+ return `<div class="bet"><div class="hd"><strong>${esc(F(b.by)?.name||'?')} · ${fmt(b.stake)} PC a ${f2(b.o)}</strong><span class="tag ${b.st}">${lab}${b.st==='won'?' +'+fmt(b.stake*b.o):''}</span></div><div class="lg">${sel}</div></div>`}
+function renderBets(){
+ $('misw').textContent=F(S.bettor)?.name||'';
+ const mine=S.bets.filter(b=>b.by===S.bettor).slice().reverse();
+ $('mylist').innerHTML=mine.map(betHTML).join('')||'<div class="empty">Todavía no has apostado nada.</div>';
+ $('alllist').innerHTML=S.bets.slice().reverse().map(betHTML).join('')||'<div class="empty">Nadie ha apostado todavía.</div>'}
+
+function renderRes(){
+ $('reslist').innerHTML=MK.map(m=>`<div class="mres">${esc(m.n)}</div><table class="res"><tbody>${S.friends.map(f=>{const r=(S.res[m.id]||{})[f.id]||'na';
+  return `<tr><td class="nm">${esc(f.name)}</td><td><div class="tri" data-m="${m.id}" data-f="${f.id}">${[['si','Sí'],['no','No'],['na','—']].map(([k,t])=>`<button class="${k}${r===k?' on':''}" data-r="${k}">${t}</button>`).join('')}</div></td></tr>`}).join('')}</tbody></table>`).join('')}
+
+function renderRank(){
+ const l=S.friends.map(f=>({f,b:S.bal[f.id]??0})).sort((a,b)=>b.b-a.b),mx=Math.max(1,...l.map(x=>x.b));
+ $('ranklist').innerHTML=l.map((x,i)=>`<div class="rk"><span class="cond" style="font-size:22px;font-weight:800">${i+1}</span><span style="font-weight:600">${esc(x.f.name)}</span><b>${fmt(x.b)} PC</b><div class="bar"><i style="width:${x.b/mx*100}%"></i></div></div>`).join('')}
+
+function renderCol(){
+ $('frlist').innerHTML=S.friends.map(f=>`<div class="fr" data-f="${f.id}"><input type="text" value="${esc(f.name)}" data-k="name" maxlength="20" aria-label="Nombre"><label>Ligoteo ${f.lig}/10<input type="range" min="0" max="10" value="${f.lig}" data-k="lig"></label><label>Aguante ${f.agu}/10<input type="range" min="0" max="10" value="${f.agu}" data-k="agu"></label><button class="x" data-del="${f.id}" aria-label="Quitar a ${esc(f.name)}">×</button></div>`).join('')}
+
+function all(){renderHead();renderTabs();renderOdds();renderSlip();renderBets();renderRes();renderRank();if(view!=='col')renderCol()}
+
+function settle(){
+ for(const b of S.bets){if(b.st!=='pending')continue;
+  const rs=b.sels.map(s=>(S.res[s.m]||{})[s.f]);
+  if(b.sels.some((s,i)=>rs[i]&&rs[i]!==s.side))b.st='lost';
+  else if(rs.every(Boolean)){b.st='won';S.bal[b.by]=(S.bal[b.by]||0)+Math.round(b.stake*b.o)}}}
+
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));renderCol()};
+$('bettor').onchange=e=>{S.bettor=e.target.value;save();renderHead();renderSlip();renderBets()};
+$('evname').onchange=e=>{S.ev=e.target.value;save()};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;cur=b.dataset.m;renderTabs();renderOdds()};
+$('odds').onclick=e=>{const b=e.target.closest('.odd[data-f]');if(!b)return;
+ const f=b.dataset.f,side=b.dataset.s,o=odds(M(cur),F(f))[side];
+ const i=slip.findIndex(s=>s.m===cur&&s.f===f);
+ if(i>=0&&slip[i].side===side)slip.splice(i,1);else if(i>=0)slip[i]={m:cur,f,side,o};else slip.push({m:cur,f,side,o});
+ renderOdds();renderSlip()};
+$('slip').addEventListener('click',e=>{const t=e.target;
+ if(t.dataset.rm!=null){slip.splice(+t.dataset.rm,1);renderOdds();renderSlip()}
+ else if(t.dataset.add){stake=t.dataset.add==='all'?(S.bal[S.bettor]||0):stake+ +t.dataset.add;renderSlip()}
+ else if(t.id==='place'){const bal=S.bal[S.bettor]||0;if(stake<=0||stake>bal)return;
+  S.bal[S.bettor]=bal-stake;S.bets.push({id:uid(),by:S.bettor,sels:slip.map(s=>({...s})),stake,o:Math.round(slipOdds()*100)/100,st:'pending',t:Date.now()});
+  slip=[];save();all();$('sels').innerHTML='<div class="empty" style="color:var(--up);font-weight:600">¡Apuesta hecha! Mírala en Mis apuestas.</div>'}});
+$('slip').addEventListener('input',e=>{if(e.target.id!=='stake')return;stake=Math.max(0,Math.floor(+e.target.value||0));
+ const bal=S.bal[S.bettor]||0;$('win').textContent=fmt(stake*slipOdds())+' PC';const p=$('place');p.disabled=!(stake>0&&stake<=bal);p.textContent='Apostar '+fmt(stake)+' PC';$('smsg').textContent=stake>bal?'No te llega el saldo.':''});
+$('reslist').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const t=b.parentElement,m=t.dataset.m,f=t.dataset.f;
+ S.res[m]=S.res[m]||{};const was=S.res[m][f];
+ /* un resultado marcado ya se ha pagado: es definitivo */
+ if(!was&&b.dataset.r!=='na'){S.res[m][f]=b.dataset.r;slip=slip.filter(s=>!(s.m===m&&s.f===f));settle();save();all()}};
+$('frlist').addEventListener('input',e=>{const r=e.target.closest('.fr');if(!r)return;const f=F(r.dataset.f),k=e.target.dataset.k;
+ if(k==='name'){f.name=e.target.value.trim()||'Sin nombre'}else{f[k]=+e.target.value;e.target.parentElement.firstChild.textContent=(k==='lig'?'Ligoteo ':'Aguante ')+f[k]+'/10'}
+ slip.forEach(s=>{if(s.f===f.id)s.o=odds(M(s.m),f)[s.side]});save();renderHead();renderOdds();renderSlip();renderRank()});
+$('frlist').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;
+ if(S.bets.some(b=>b.by===id||b.sels.some(s=>s.f===id))){$('resetmsg').textContent='No se puede quitar: tiene apuestas en juego.';return}
+ if(S.friends.length<=1)return;S.friends=S.friends.filter(f=>f.id!==id);delete S.bal[id];if(S.bettor===id)S.bettor=S.friends[0].id;slip=slip.filter(s=>s.f!==id);save();all();renderCol()});
+$('addf').onsubmit=e=>{e.preventDefault();const n=$('addn').value.trim();if(!n)return;const f={id:uid(),name:n.slice(0,20),lig:5,agu:5};
+ S.friends.push(f);S.bal[f.id]=1000;$('addn').value='';save();all();renderCol()};
+let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('resetmsg').textContent='Pulsa otra vez para confirmar.';setTimeout(()=>{armed=0;$('resetmsg').textContent=''},4000);return}
+ armed=0;S.bets=[];S.res={};S.drift={};S.friends.forEach(f=>S.bal[f.id]=1000);slip=[];prev={};save();all();$('resetmsg').textContent='Noche nueva: todos a 1.000 PC.'};
+
+setInterval(()=>{if(document.hidden)return;
+ for(let i=0;i<3;i++){const m=MK[Math.floor(Math.random()*MK.length)],f=S.friends[Math.floor(Math.random()*S.friends.length)];if(!f)continue;
+  const k=m.id+f.id;S.drift[k]=Math.min(1.35,Math.max(.7,(S.drift[k]||1)*(1+(Math.random()-.5)*.16)))}
+ save();renderOdds();
+ let ch=false;slip.forEach(s=>{const n=odds(M(s.m),F(s.f))[s.side];if(n!==s.o){s.o=n;ch=true}});
+ if(ch&&!document.activeElement?.closest('#slip'))renderSlip()},5000);
+
+all();
+}
+</script>
+</body>
+</html>
