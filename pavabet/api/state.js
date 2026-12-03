@@ -26,10 +26,14 @@ async function load(force) {
   }
   const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
   if (!r.ok) throw new Error('blob ' + r.status);
-  mem = await r.json(); memAt = Date.now();
+  const got = await r.json();
+  // una copia atrasada de la CDN nunca sustituye a una más nueva que ya tenemos
+  if (!mem || (got.v || 0) >= (mem.v || 0)) mem = got;
+  memAt = Date.now();
   return mem;
 }
 async function save(s) {
+  s.v = (s.v || 0) + 1;
   const r = await put(KEY, JSON.stringify(s), {
     access: 'public', addRandomSuffix: false, allowOverwrite: true,
     contentType: 'application/json', cacheControlMaxAge: 60,
