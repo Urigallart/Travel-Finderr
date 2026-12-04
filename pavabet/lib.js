@@ -4,7 +4,7 @@
 // mu: media esperada (Poisson si no hay sd/sa; normal con sd relativa o sa absoluta).
 
 export const START = 200;
-export const DEFV = 7;
+export const DEFV = 8;
 export const BUCKET = 5000;
 
 export const CATS = [

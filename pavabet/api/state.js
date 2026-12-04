@@ -75,6 +75,8 @@ function migrate(s) {
     s.round = (s.round || 0) + 1; s.res = {};
     for (const p of Object.values(s.players)) { p.round = s.round; p.list = []; }
   }
+  // v8: a Pablo se le borran las apuestas (la combinada repetía mercados) y vuelve a 200
+  if ((s.defv || 0) < 8 && s.players.p5) s.players.p5.list = [];
   s.defv = DEFV;
 }
 
